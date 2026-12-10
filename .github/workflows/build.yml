@@ -56,6 +56,35 @@ jobs:
           name: MicAnalyzer-macOS
           path: MicAnalyzer-macOS.dmg
 
+      - name: Smoke test (real GUI launch)
+        continue-on-error: true
+        run: |
+          APP="build/Mic Analyzer.app"
+          QT_DEBUG_PLUGINS=1 QT_LOGGING_RULES="qt.multimedia*=true;qt.permissions*=true;qt.qpa.*=true" \
+            "$APP/Contents/MacOS/Mic Analyzer" --grab "$PWD/smoke.png" --after 4000 > smoke.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 40); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then
+            echo "::error::App still running after 40 s (hang). Sampling it."
+            sample $PID 5 -file sample.txt || true
+            kill -9 $PID || true
+            sed -n '1,200p' sample.txt || true
+            echo "----- app output -----"; tail -60 smoke.log
+            exit 1
+          fi
+          echo "----- app output -----"; tail -60 smoke.log
+          test -f smoke.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: |
+            smoke.png
+            smoke.log
+            sample.txt
+          if-no-files-found: ignore
+
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
