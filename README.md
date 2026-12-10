@@ -6,6 +6,8 @@ music player.
 
 ## Web prototype: `web/index.html`
 
+![Web prototype reacting to a test sine sweep](docs/web-prototype.png)
+
 A single self-contained file, no dependencies. It is a line-for-line
 JavaScript translation of Clementine's `fht.cpp`, `analyzerbase.cpp` and
 `blockanalyzer.cpp`. It does not use the browser's own FFT, which smooths and
