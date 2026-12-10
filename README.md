@@ -32,7 +32,7 @@ Click **Start microphone** and allow access.
 ### System audio as the source
 
 - **Linux (PipeWire):** run `tools/linux-system-audio.sh` and pick **System
-  audio** in the Input list. (Chrome hides PipeWire's "Monitor of …" inputs;
+  audio** in the Input list. (The Qt app does this itself.) (Chrome hides PipeWire's "Monitor of …" inputs;
   the script turns the output monitor into an ordinary input.)
 - **Mac:** *Tab / system audio…* captures a Chrome tab reliably; whole-system
   audio depends on the Chrome and macOS versions. For everything, install the
@@ -40,13 +40,55 @@ Click **Start microphone** and allow access.
   Multi-Output Device (speakers + BlackHole) in Audio MIDI Setup, and pick
   BlackHole as the input.
 
-## Qt app (next)
+## Qt app
 
-`src/analyzers/` holds Clementine's analyzer sources **verbatim** from
+The native app. `src/analyzers/` holds Clementine's analyzer sources
+**verbatim** from
 [clementine-player/Clementine](https://github.com/clementine-player/Clementine)
-commit `8faaadb8264c75daddcb4bd88372f5da2c99b5bd`, and `data/` holds the two
-Rainbow analyzer images. The native app (Linux, plus a macOS `.dmg` built by
-GitHub Actions) wraps them with a live-input engine.
+commit `8faaadb8264c75daddcb4bd88372f5da2c99b5bd`, with no local changes, and
+`data/` holds the two Rainbow analyzer images. Small headers in `src/shim/`
+stand in for the parts of Clementine they include, and `src/micengine.cpp`
+replaces the GStreamer engine: it captures from a live input in whatever
+sample format the device delivers, converts to the interleaved stereo int16
+that `scope()` has always returned, and keeps the newest frames in a ring
+buffer.
+
+All of Clementine's analyzers are there: right-click (or single-click) the
+analyzer for Block, Bar, Boom, Sonogram, Turbine, Nyanalyzer Cat and Rainbow
+Dash, the framerate and psychedelic colours. Double-click toggles full screen.
+
+| Control | |
+|---|---|
+| Input | any audio input; on Linux also **System audio (what's playing)**, which runs a PipeWire `pw-loopback` for you |
+| Gain | −12 to +36 dB (default 0 dB) |
+| Level | peak input level before gain, to check something is arriving |
+| Colours | Classic (Qt Fusion, as in Clementine) or Dark |
+| Size | 1×, 2× or 3× blocks (scales the whole window; applies on restart) |
+| Keys | Space pause · F full screen · H hide the control bar · Esc leave full screen |
+
+Test options: `--list-devices`, `--device <text>` (or `--device system`),
+`--format s16|s32|f32|u8`, `--gain <dB>`, `--grab <png> --after <ms>`.
+
+### Mac
+
+GitHub Actions builds a universal (Apple Silicon + Intel) `.dmg` on every
+push: open the latest run under **Actions → build** and download
+**MicAnalyzer-macOS**. Tagging `v*` also attaches it to a release. Needs macOS
+12 or later.
+
+The app is signed ad hoc, not notarized, so the first time: open it, then
+*System Settings → Privacy & Security → Open Anyway* (or run
+`xattr -dr com.apple.quarantine "/Applications/Mic Analyzer.app"`). macOS then
+asks for microphone access. A new build may ask again.
+
+For system audio on the Mac, use BlackHole as described above; it appears as
+an ordinary input.
+
+### Linux
+
+`tools/build-linux.sh` builds against Qt 6.8.3 installed with aqtinstall
+in `~/build/mic-analyzer-tools` (no root needed) and adds **Mic Analyzer** to
+the app menu.
 
 ## Licence
 
