@@ -60,6 +60,10 @@ jobs:
         continue-on-error: true
         run: |
           APP="build/Mic Analyzer.app"
+          # Both halves of the universal binary must start (Intel via Rosetta).
+          for a in arm64 x86_64; do
+            perl -e 'alarm 120; exec @ARGV' arch -$a "$APP/Contents/MacOS/Mic Analyzer" --version
+          done
           QT_DEBUG_PLUGINS=1 QT_LOGGING_RULES="qt.multimedia*=true;qt.permissions*=true;qt.qpa.*=true" \
             "$APP/Contents/MacOS/Mic Analyzer" --grab "$PWD/smoke.png" --after 4000 > smoke.log 2>&1 &
           PID=$!

@@ -76,10 +76,18 @@ push: open the latest run under **Actions → build** and download
 **MicAnalyzer-macOS**. Tagging `v*` also attaches it to a release. Needs macOS
 12 or later.
 
-The app is signed ad hoc, not notarized, so the first time: open it, then
-*System Settings → Privacy & Security → Open Anyway* (or run
-`xattr -dr com.apple.quarantine "/Applications/Mic Analyzer.app"`). macOS then
-asks for microphone access. A new build may ask again.
+The app is signed ad hoc, not notarized, so after copying it to Applications
+clear the download flags once, in Terminal:
+
+```
+xattr -cr "/Applications/Mic Analyzer.app"
+```
+
+(*Privacy & Security → Open Anyway* is not enough: on an Intel MacBook Pro
+running macOS 26 it left the app bouncing in the Dock forever, stuck before
+it started, until `xattr -cr` removed the leftover quarantine and provenance
+flags.) macOS then asks for microphone access. A new build needs the same
+step and may ask for the microphone again.
 
 For system audio on the Mac, use BlackHole as described above; it appears as
 an ordinary input.
