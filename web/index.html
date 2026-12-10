@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mic Analyzer</title>
+<!--
+  Mic Analyzer (web prototype)
+  A line-for-line JavaScript translation of Clementine's block analyzer
+  (src/analyzers/{fht,analyzerbase,blockanalyzer}.cpp at commit 8faaadb),
+  fed by a live audio input instead of the playback engine.
+
+  Original code: Copyright 2003-2005 Max Howell, 2004 Melchior Franz,
+  2009-2015 David Sansome, John Maguire, Mark Furneaux, Krzysztof Sobiecki,
+  2022 Andrew Reading and other Clementine contributors.
+  Licensed under the GNU General Public License v3 or later.
+-->
+<style>
+  :root {
+    --window: #efefef;
+    --text: #1e1e1e;
+    --border: #c5c5c5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column;
+    background: var(--window); color: var(--text);
+    font: 13px system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif;
+  }
+  #stage {
+    flex: 1; min-height: 0; position: relative;
+    display: flex; justify-content: center; align-items: stretch;
+  }
+  #analyzer { display: block; height: 100%; }
+  #overlay {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center; pointer-events: none;
+  }
+  #overlay button { pointer-events: auto; font-size: 15px; padding: 10px 22px; }
+  #overlay[hidden] { display: none; }
+  #bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+    padding: 6px 10px; border-top: 1px solid var(--border);
+  }
+  #bar[hidden] { display: none; }
+  #bar label { display: inline-flex; align-items: center; gap: 6px; }
+  #bar select { max-width: 22em; }
+  #gain { width: 9em; }
+  #gainval { font-variant-numeric: tabular-nums; min-width: 4.2em; }
+  #status { margin-left: auto; opacity: .75; }
+  .keys { opacity: .6; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="analyzer"></canvas>
+  <div id="overlay"><button id="start">Start microphone</button></div>
+</div>
+<div id="bar">
+  <label>Input <select id="device"><option value="">(click Start first)</option></select></label>
+  <button id="display" title="Capture the audio of a browser tab, or the whole system where the browser supports it">Tab / system audio…</button>
+  <label>Gain <input id="gain" type="range" min="-12" max="36" step="1"><span id="gainval"></span></label>
+  <label>Framerate
+    <select id="fps">
+      <option value="20">Low (20 fps)</option>
+      <option value="25">Medium (25 fps)</option>
+      <option value="30">High (30 fps)</option>
+      <option value="60">Super high (60 fps)</option>
+    </select>
+  </label>
+  <label>Block size
+    <select id="zoom">
+      <option value="1">1× (Clementine)</option>
+      <option value="2">2×</option>
+      <option value="3">3×</option>
+    </select>
+  </label>
+  <label>Colours
+    <select id="theme">
+      <option value="classic">Classic</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+  <label><input id="psy" type="checkbox"> Psychedelic</label>
+  <span class="keys">Space pause · F fullscreen · H hide bar</span>
+  <span id="status">Demo</span>
+</div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------------------
+// Minimal QColor helpers (only what blockanalyzer.cpp / analyzerbase.cpp use).
+// Colours are {r, g, b} with 0-255 ints. HSV follows Qt: h in [0, 359] or -1
+// for achromatic, s and v in [0, 255].
+// ---------------------------------------------------------------------------
+const QColor = {
+  hex(s) {
+    const n = parseInt(s.slice(1), 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  },
+  getHsv(c) {
+    const r = c.r / 255, g = c.g / 255, b = c.b / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    const v = Math.round(max * 255);
+    if (d === 0) return [-1, 0, v];
+    const s = Math.round((d / max) * 255);
+    let h;
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+    h = Math.round(h);
+    if (h < 0) h += 360;
+    return [h % 360, s, v];
+  },
+  fromHsv(h, s, v) {
+    if (h < 0 || s === 0) return { r: v, g: v, b: v };
+    const S = s / 255, V = v / 255, C = V * S;
+    const hp = (h % 360) / 60, X = C * (1 - Math.abs((hp % 2) - 1));
+    let r = 0, g = 0, b = 0;
+    if (hp < 1) [r, g, b] = [C, X, 0];
+    else if (hp < 2) [r, g, b] = [X, C, 0];
+    else if (hp < 3) [r, g, b] = [0, C, X];
+    else if (hp < 4) [r, g, b] = [0, X, C];
+    else if (hp < 5) [r, g, b] = [X, 0, C];
+    else [r, g, b] = [C, 0, X];
+    const m = V - C;
+    return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+  },
+  // QColor::darker(factor): value = value * 100 / factor, in HSV.
+  darker(c, factor) {
+    const [h, s, v] = QColor.getHsv(c);
+    return QColor.fromHsv(h, s, Math.floor((v * 100) / factor));
+  },
+  // Pack for a little-endian Uint32 view over ImageData (bytes R, G, B, A).
+  rgba(c) { return ((255 << 24) | (c.b << 16) | (c.g << 8) | c.r) >>> 0; },
+  rgb(r, g, b) { return QColor.rgba({ r, g, b }); },
+};
+
+// ---------------------------------------------------------------------------
+// fht.cpp - Fast Hartley Transform (Melchior Franz, 2004)
+// ---------------------------------------------------------------------------
+class FHT {
+  constructor(n) {
+    this.num_ = n < 3 ? 0 : 1 << n;
+    this.exp2_ = n < 3 ? -1 : n;
+    if (n > 3) {
+      this.buf_ = new Float32Array(this.num_);
+      this.tab_ = new Float32Array(this.num_ * 2);
+      this.makeCasTable();
+    }
+  }
+  size() { return this.num_; }
+  sizeExp() { return this.exp2_; }
+
+  makeCasTable() {
+    const num = this.num_, tab = this.tab_;
+    let costab = 0, sintab = (num >> 1) + 1;
+    for (let ul = 0; ul < num; ul++) {
+      const d = (Math.PI * ul) / (num >> 1);
+      tab[costab] = tab[sintab] = Math.cos(d);
+      costab += 2;
+      sintab += 2;
+      if (sintab > num * 2) sintab = 1;
+    }
+  }
+
+  scale(p, d) {
+    for (let i = 0; i < (this.num_ >> 1); i++) p[i] *= d;
+  }
+
+  spectrum(p) {
+    this.power2(p);
+    for (let i = 0; i < (this.num_ >> 1); i++) p[i] = Math.sqrt(p[i] / 2);
+  }
+
+  power2(p) {
+    const num = this.num_;
+    this._transform(p, num, 0);
+    p[0] = 2 * p[0] * p[0];
+    for (let i = 1, q = num - 1; i < (num >> 1); i++, q--) p[i] = p[i] * p[i] + p[q] * p[q];
+  }
+
+  transform8(p, o) {
+    const a = p[o], b = p[o + 1], c = p[o + 2], d = p[o + 3];
+    const e = p[o + 4], f = p[o + 5], g = p[o + 6], h = p[o + 7];
+    const b_f2 = (b - f) * Math.SQRT2;
+    const d_h2 = (d - h) * Math.SQRT2;
+    const a_c_eg = a - c - e + g;
+    const a_ce_g = a - c + e - g;
+    const ac_e_g = a + c - e - g;
+    const aceg = a + c + e + g;
+    const b_df_h = b - d + f - h;
+    const bdfh = b + d + f + h;
+    p[o + 7] = a_c_eg - d_h2;
+    p[o + 6] = a_ce_g - b_df_h;
+    p[o + 5] = ac_e_g - b_f2;
+    p[o + 4] = aceg - bdfh;
+    p[o + 3] = a_c_eg + d_h2;
+    p[o + 2] = a_ce_g + b_df_h;
+    p[o + 1] = ac_e_g + b_f2;
+    p[o] = aceg + bdfh;
+  }
+
+  _transform(p, n, k) {
+    if (n === 8) { this.transform8(p, k); return; }
+    const buf = this.buf_, tab = this.tab_, ndiv2 = n >> 1;
+    let i, a;
+
+    for (i = 0; i < ndiv2; i++) {
+      buf[i] = p[k + 2 * i];
+      buf[ndiv2 + i] = p[k + 2 * i + 1];
+    }
+    for (i = 0; i < n; i++) p[k + i] = buf[i];
+
+    this._transform(p, ndiv2, k);
+    this._transform(p, ndiv2, k + ndiv2);
+
+    const j = this.num_ / ndiv2 - 1;
+    let t1 = 0, t2 = ndiv2, t3 = k + ndiv2, ptab = 0, pp = k, t4;
+
+    a = tab[ptab++] * p[t3++];
+    a += tab[ptab] * p[pp];
+    ptab += j;
+
+    buf[t1++] = p[pp] + a;
+    buf[t2++] = p[pp++] - a;
+
+    for (i = 1, t4 = k + n; i < ndiv2; i++, ptab += j) {
+      a = tab[ptab++] * p[t3++];
+      a += tab[ptab] * p[--t4];
+      buf[t1++] = p[pp] + a;
+      buf[t2++] = p[pp++] - a;
+    }
+    for (i = 0; i < n; i++) p[k + i] = buf[i];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// analyzerbase.cpp helpers
+// ---------------------------------------------------------------------------
+const kSampleRate = 44100;
+const sBarkBands = [100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720,
+  2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700, 9500, 12000, 15500];
+const sBarkBandCount = sBarkBands.length;
+
+function interpolate(inVec, outVec) {
+  let pos = 0.0;
+  const step = inVec.length / outVec.length;
+  for (let i = 0; i < outVec.length; ++i, pos += step) {
+    const error = pos - Math.floor(pos);
+    const offset = Math.floor(pos);
+    let indexLeft = offset + 0;
+    if (indexLeft >= inVec.length) indexLeft = inVec.length - 1;
+    let indexRight = offset + 1;
+    if (indexRight >= inVec.length) indexRight = inVec.length - 1;
+    outVec[i] = inVec[indexLeft] * (1.0 - error) + inVec[indexRight] * error;
+  }
+}
+
+// blockanalyzer.cpp: "Clever contrast function"
+function adjustToLimits(b, f, amount) {
+  if (b < f) {
+    if (b > 255 - f) { amount -= f; f = 0; } else { amount -= 255 - f; f = 255; }
+  } else {
+    if (f > 255 - b) { amount -= f; f = 0; } else { amount -= 255 - f; f = 255; }
+  }
+  return [f, amount];
+}
+
+function ensureContrast(bg, fg, amount = 150) {
+  let [bh, bs, bv] = QColor.getHsv(bg);
+  let [fh, fs, fv] = QColor.getHsv(fg);
+  const dv = Math.abs(bv - fv);
+  if (dv > amount) return fg;
+  const ds = Math.abs(bs - fs);
+  if (ds > amount) return fg;
+  const dh = Math.abs(bh - fh);
+  if (dh > 120) {
+    if (ds > amount / 2 && bs > 125 && fs > 125) return fg;
+    else if (dv > amount / 2 && bv > 125 && fv > 125) return fg;
+  }
+  if (fs < 50 && ds < 40) {
+    const tmp = 50 - fs;
+    fs = 50;
+    amount = amount > tmp ? amount - tmp : 0;
+  }
+  if (255 - dv < amount) {
+    if (amount > 0) [fs, amount] = adjustToLimits(bs, fs, amount);
+    if (amount > 0) {
+      if (fh < 0) fh = 0;
+      fh = (fh + amount) % 360;
+    }
+    return QColor.fromHsv(fh, fs, fv);
+  }
+  if (fv > bv && bv > amount) return QColor.fromHsv(fh, fs, bv - amount);
+  if (fv < bv && fv > amount) return QColor.fromHsv(fh, fs, fv - amount);
+  if (fv > bv && 255 - fv > amount) return QColor.fromHsv(fh, fs, fv + amount);
+  if (fv < bv && 255 - bv > amount) return QColor.fromHsv(fh, fs, bv + amount);
+  return { r: 0, g: 0, b: 255 };
+}
+
+// ---------------------------------------------------------------------------
+// BlockAnalyzer (Analyzer::Base + blockanalyzer.cpp)
+// ---------------------------------------------------------------------------
+const kHeight = 2, kWidth = 4;
+const kMinRows = 3, kMaxRows = 256;
+const kMinColumns = 32, kMaxColumns = 256;
+const kFadeSize = 90, kFadeInitial = 32;
+
+const THEMES = {
+  // Qt Fusion's default palette: exactly what the Clementine screenshot uses.
+  classic: { window: "#efefef", highlight: "#308cc6", text: "#1e1e1e", border: "#c5c5c5" },
+  dark: { window: "#353535", highlight: "#2a82da", text: "#e6e6e6", border: "#232323" },
+};
+
+function newBand() {
+  return { height: 0, row: 0, fade_row: 0, fade_coloridx: kMaxRows, fade_intensity: kFadeInitial };
+}
+
+class BlockAnalyzer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.fht_ = new FHT(9);
+    this.timeout_ = 40;
+    this.scope_ = new Float32Array(kMinColumns);
+    this.columns_ = 0;
+    this.rows_ = 0;
+    this.y_ = 0;
+    this.block_w_ = kWidth;
+    this.block_h_ = kHeight;
+    this.pad_ = 1;
+    this.step_ = 0;
+    this.rthresh_ = new Float32Array(kMaxRows + 1);
+    this.bg_grad_ = new Uint32Array(kMaxRows + 1);
+    this.fade_bars_ = new Uint32Array(kFadeSize);
+    this.bandinfo_ = Array.from({ length: kMaxColumns }, newBand);
+    this.barkband_table_ = [];
+    this.bands_ = 0;
+    this.psychedelic_enabled_ = false;
+    this.palette = THEMES.classic;
+    this.lastScope_ = new Float32Array(this.fht_.size());
+    this.frozen_ = null;     // last transformed scope, shown while paused
+    this.demoT_ = 201;       // analyzerbase.cpp: static int t = 201
+    this.image = null;
+    this.pixels = null;
+  }
+
+  timeout() { return this.timeout_; }
+
+  changeTimeout(ms) { this.timeout_ = ms; this.determineStep(); }
+
+  setPalette(p) { this.palette = p; if (this.rows_) this.paletteChange(); this.fillPad(); }
+
+  // ---- layout (BlockAnalyzer::updateLayout) ----
+  updateLayout(cssW, cssH, dpr) {
+    this.block_w_ = Math.max(1, Math.round(kWidth * dpr));
+    this.block_h_ = Math.max(1, Math.round(kHeight * dpr));
+    this.pad_ = Math.max(1, Math.round(dpr));
+
+    const px_w = Math.ceil(cssW * dpr);
+    const px_h = Math.ceil(cssH * dpr);
+
+    let newCols = 1 + Math.floor((px_w + this.pad_) / (this.block_w_ + this.pad_));
+    let newRows = 0 + Math.floor((px_h + this.pad_) / (this.block_h_ + this.pad_));
+    newCols = Math.min(kMaxColumns, Math.max(kMinColumns, newCols));
+    newRows = Math.min(kMaxRows, Math.max(kMinRows, newRows));
+
+    if (newCols !== this.columns_) {
+      this.columns_ = newCols;
+      this.scope_ = new Float32Array(this.columns_);
+      this.updateBandSize(this.columns_);
+      for (let i = 0; i < kMaxColumns; i++) this.bandinfo_[i] = newBand();
+    }
+
+    if (this.rows_ !== newRows) {
+      this.rows_ = newRows;
+      const PRE = 1, PRO = 1, SCL = Math.log10(PRE + PRO + this.rows_);
+      for (let z = 0; z < this.rows_; ++z) this.rthresh_[z] = 1 - Math.log10(PRE + z) / SCL;
+      this.rthresh_[this.rows_] = 0;
+      this.determineStep();
+      this.paletteChange();
+    }
+
+    const blocks_h = this.rows_ * (this.block_h_ + this.pad_) - this.pad_;
+    this.y_ = Math.max(0, Math.floor((px_h - blocks_h) / 2));
+
+    this.canvas.width = px_w;
+    this.canvas.height = px_h;
+    this.canvas.style.width = cssW + "px";
+    this.canvas.style.height = cssH + "px";
+    this.image = this.ctx.createImageData(px_w, px_h);
+    this.pixels = new Uint32Array(this.image.data.buffer);
+    this.fillPad();
+  }
+
+  fillPad() {
+    if (!this.pixels) return;
+    this.pixels.fill(QColor.rgba(QColor.hex(this.palette.window)));
+    this.ctx.putImageData(this.image, 0, 0);
+  }
+
+  determineStep() {
+    const rFallTime = 1 / (this.timeout() < 20 ? 20 : 30);
+    this.step_ = this.timeout() * rFallTime;
+  }
+
+  // ---- Analyzer::Base::BandFrequency / updateBandSize / getPsychedelicColor ----
+  BandFrequency(band) {
+    return Math.floor(((kSampleRate / 2) * band + kSampleRate / 4) / this.bands_);
+  }
+
+  updateBandSize(scopeSize) {
+    if (scopeSize === 0) return;
+    this.bands_ = scopeSize;
+    this.barkband_table_ = [];
+    let barkband = 0;
+    for (let i = 0; i < this.bands_; ++i) {
+      if (barkband < sBarkBandCount - 1 && this.BandFrequency(i) >= sBarkBands[barkband]) barkband++;
+      this.barkband_table_.push(barkband);
+    }
+  }
+
+  getPsychedelicColor(scope, ampFactor, bias) {
+    if (scope.length > this.barkband_table_.length) return QColor.hex(this.palette.highlight);
+    const bands = new Float64Array(sBarkBandCount);
+    for (let i = 0; i < scope.length; ++i) bands[this.barkband_table_[i]] += scope[i];
+    const rgb = [0, 0, 0];
+    for (let i = 0; i < sBarkBandCount - 1; ++i) rgb[Math.floor((i * 3) / sBarkBandCount)] += bands[i] ** 2;
+    for (let i = 0; i < 3; ++i) rgb[i] = Math.min(255, Math.trunc(Math.sqrt(rgb[i]) * ampFactor + bias));
+    return { r: rgb[0], g: rgb[1], b: rgb[2] };
+  }
+
+  // ---- BlockAnalyzer::paletteChange ----
+  paletteChange() {
+    const bg = QColor.hex(this.palette.window);
+    const bgdark = QColor.darker(bg, 112);
+    let fg = this.psychedelic_enabled_
+      ? this.getPsychedelicColor(this.scope_, 10, 75)
+      : ensureContrast(bg, QColor.hex(this.palette.highlight));
+
+    this.fg_color_ = QColor.rgba(fg);
+    this.bg_color_ = QColor.rgba(bgdark);
+    this.pad_color_ = QColor.rgba(bg);
+
+    const rows = this.rows_;
+    {
+      const dr = (15 * (bg.r - fg.r)) / (16 * rows);
+      const dg = (15 * (bg.g - fg.g)) / (16 * rows);
+      const db = (15 * (bg.b - fg.b)) / (16 * rows);
+      for (let y = 0; y < rows; ++y) {
+        this.bg_grad_[y] = QColor.rgb(fg.r + Math.trunc(dr * y), fg.g + Math.trunc(dg * y), fg.b + Math.trunc(db * y));
+      }
+      this.bg_grad_[rows] = QColor.rgba(bg);
+    }
+    {
+      const [h, s, v] = QColor.getHsv(QColor.darker(bg, 150));
+      fg = QColor.fromHsv((h + 120) % 360, s, v);
+      const r = bgdark.r, g = bgdark.g, b = bgdark.b;
+      const dr = fg.r - r, dg = fg.g - g, db = fg.b - b;
+      const fFscl = kFadeSize;
+      const frlogFscl = 1 / Math.log10(fFscl);
+      for (let y = 0; y < kFadeSize; ++y) {
+        const lrY = 1 - frlogFscl * Math.log10(fFscl - y);
+        this.fade_bars_[y] = QColor.rgb(Math.trunc(r + lrY * dr), Math.trunc(g + lrY * dg), Math.trunc(b + lrY * db));
+      }
+    }
+  }
+
+  psychedelicModeChanged(enabled) {
+    this.psychedelic_enabled_ = enabled;
+    this.paletteChange();
+  }
+
+  // ---- BlockAnalyzer::transform ----
+  transform(s) {
+    for (let x = 0; x < s.length; ++x) s[x] *= 2;
+    this.fht_.spectrum(s);
+    this.fht_.scale(s, 1 / 20);
+    const n = this.scope_.length <= kMaxColumns / 2 ? kMaxColumns / 2 : this.scope_.length;
+    return s.subarray(0, n);
+  }
+
+  colorFromRowAndBand(r, band) {
+    if (r === band.row) return this.fg_color_;
+    else if (r > band.row) return this.bg_grad_[r];
+    else if (band.fade_intensity > 0 && r >= band.fade_row) return this.fade_bars_[Math.min(band.fade_coloridx, kFadeSize - 1)];
+    else return this.bg_color_;
+  }
+
+  // ---- BlockAnalyzer::analyze (always a new frame here) ----
+  analyze(s) {
+    if (!this.pixels) return;
+    interpolate(s, this.scope_);
+    if (this.psychedelic_enabled_) this.paletteChange();
+
+    const rows = this.rows_;
+    let x, y;
+    for (x = 0; x < this.scope_.length; ++x) {
+      const bandthr = this.scope_[x];
+      const band = this.bandinfo_[x];
+      for (y = 0; y < rows; ++y) if (bandthr >= this.rthresh_[y]) break;
+
+      const yf = y;
+      if (yf <= band.height) {
+        band.height = yf;
+        band.row = y;
+      } else {
+        band.height += this.step_;
+        band.row = y = Math.trunc(band.height);
+      }
+      if (y <= band.fade_row) {
+        band.fade_row = y;
+        band.fade_intensity = kFadeSize;
+      }
+      if (band.fade_intensity <= 0) {
+        band.fade_row = rows;
+        band.fade_coloridx = 0;
+      } else {
+        band.fade_coloridx = --band.fade_intensity;
+      }
+    }
+
+    // Paint the canvas in one go (row-major), exactly as the C++ does.
+    const px = this.pixels, px_w = this.canvas.width, px_h = this.canvas.height;
+    const padcolor = this.pad_color_;
+    let line;
+    y = 0;
+    for (; y < this.y_; ++y) px.fill(padcolor, y * px_w, (y + 1) * px_w);
+
+    for (let blk_r = 0; blk_r < rows; ++blk_r) {
+      let to_y = Math.min(y + this.block_h_, px_h);
+      for (; y < to_y; ++y) {
+        line = y * px_w;
+        let to_x, blk_c;
+        for (x = 0, blk_c = 0; blk_c < this.columns_; ++blk_c) {
+          to_x = Math.min(x + this.block_w_, px_w);
+          const blkcolor = this.colorFromRowAndBand(blk_r, this.bandinfo_[blk_c]);
+          px.fill(blkcolor, line + x, line + to_x); x = to_x;
+          to_x = Math.min(x + this.pad_, px_w);
+          px.fill(padcolor, line + x, line + to_x); x = to_x;
+        }
+        px.fill(padcolor, line + x, line + px_w);
+      }
+      for (to_y = Math.min(y + this.pad_, px_h); y < to_y; ++y) px.fill(padcolor, y * px_w, (y + 1) * px_w);
+    }
+    while (y < px_h) { px.fill(padcolor, y * px_w, (y + 1) * px_w); y++; }
+
+    this.ctx.putImageData(this.image, 0, 0);
+  }
+
+  // ---- Analyzer::Base::demo ----
+  demo() {
+    if (this.demoT_ > 999) this.demoT_ = 1;
+    if (this.demoT_ < 201) {
+      const s = new Float32Array(32);
+      const dt = this.demoT_ / 200;
+      for (let i = 0; i < s.length; ++i) s[i] = dt * (Math.sin(Math.PI + (i * Math.PI) / s.length) + 1.0);
+      this.analyze(s);
+    } else {
+      this.analyze(new Float32Array(32));
+    }
+    ++this.demoT_;
+  }
+
+  // ---- Analyzer::Base::paintEvent for one timer tick ----
+  // samples: the newest fht size (512) mono float frames, or null when idle.
+  tick(state, samples, gain) {
+    if (state === "playing" && samples) {
+      const n = this.fht_.size();
+      const s = this.lastScope_;
+      for (let x = 0; x < n; ++x) {
+        // The engine hands Clementine int16; mimic its clamping.
+        let v = samples[x] * gain;
+        s[x] = v > 32767 / 32768 ? 32767 / 32768 : v < -1 ? -1 : v;
+      }
+      const t = this.transform(s);
+      this.frozen_ = t.slice();
+      this.analyze(t);
+    } else if (state === "paused") {
+      this.analyze(this.frozen_ || new Float32Array(32));
+    } else {
+      this.demo();
+    }
+  }
+
+  bandRows() { return this.bandinfo_.slice(0, this.columns_).map(b => b.row); }
+}
+
+// ---------------------------------------------------------------------------
+// Audio input: the stand-in for Clementine's engine scope().
+// AnalyserNode's *time-domain* output is the raw, unsmoothed, mono-downmixed
+// stream; with fftSize = 512 it is exactly the newest 512 frames, which is
+// what BlockAnalyzer reads from the engine on each tick.
+// ---------------------------------------------------------------------------
+class Input {
+  constructor() {
+    this.ctx = null;
+    this.node = null;
+    this.source = null;
+    this.stream = null;
+    this.buf = new Float32Array(512);
+    this.label = "";
+  }
+  async ensureContext() {
+    if (!this.ctx) this.ctx = new AudioContext({ latencyHint: "interactive" });
+    if (this.ctx.state === "suspended") await this.ctx.resume();
+  }
+  attach(stream, label) {
+    this.stop();
+    this.stream = stream;
+    this.label = label;
+    this.source = this.ctx.createMediaStreamSource(stream);
+    this.node = this.ctx.createAnalyser();
+    this.node.fftSize = 512;
+    this.source.connect(this.node);
+    for (const t of stream.getTracks()) t.addEventListener("ended", () => { if (this.stream === stream) app.onInputEnded(); });
+  }
+  async openDevice(deviceId) {
+    await this.ensureContext();
+    const audio = {
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+      channelCount: { ideal: 2 },
+    };
+    if (deviceId) audio.deviceId = { exact: deviceId };
+    const stream = await navigator.mediaDevices.getUserMedia({ audio });
+    const track = stream.getAudioTracks()[0];
+    this.attach(stream, track ? track.label : "microphone");
+    return track ? track.getSettings().deviceId : "";
+  }
+  async openDisplay() {
+    await this.ensureContext();
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      systemAudio: "include",
+      selfBrowserSurface: "exclude",
+    });
+    const audio = stream.getAudioTracks();
+    stream.getVideoTracks().forEach(t => t.stop());
+    if (!audio.length) {
+      stream.getTracks().forEach(t => t.stop());
+      throw new Error("No audio was shared. Tick \"Share audio\" in the picker (tab audio works best).");
+    }
+    this.attach(new MediaStream(audio), "Shared: " + (audio[0].label || "tab/system audio"));
+  }
+  read() {
+    if (!this.node) return null;
+    this.node.getFloatTimeDomainData(this.buf);
+    return this.buf;
+  }
+  stop() {
+    if (this.source) this.source.disconnect();
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    this.source = this.node = this.stream = null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// App wiring
+// ---------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("micanalyzer." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("micanalyzer." + k, JSON.stringify(v)); } catch {} },
+};
+
+const app = {
+  analyzer: new BlockAnalyzer($("analyzer")),
+  input: new Input(),
+  state: "idle",
+  gainDb: store.get("gainDb", 0),
+  fps: store.get("fps", 25),
+  zoom: store.get("zoom", 1),
+  timer: 0,
+
+  setStatus(t) { $("status").textContent = t; },
+
+  layout() {
+    // Block size works like a higher device pixel ratio: Clementine lays the
+    // blocks out in device pixels, so 2x gives 8x4 blocks with 2 px gaps.
+    const stage = $("stage"), dpr = window.devicePixelRatio || 1, zoom = this.zoom;
+    const w = Math.min(stage.clientWidth, (kMaxColumns * (kWidth + 1) - 1) * zoom);
+    const h = Math.max(stage.clientHeight, kMinRows * (kHeight + 1) - 1);
+    this.analyzer.updateLayout(w / zoom, h / zoom, dpr * zoom);
+    this.analyzer.canvas.style.width = w + "px";
+    this.analyzer.canvas.style.height = h + "px";
+  },
+
+  startTimer() {
+    clearInterval(this.timer);
+    this.analyzer.changeTimeout(Math.round(1000 / this.fps));
+    this.timer = setInterval(() => this.tick(), this.analyzer.timeout());
+  },
+
+  tick() {
+    const samples = this.state === "playing" ? this.input.read() : null;
+    this.analyzer.tick(this.state, samples, Math.pow(10, this.gainDb / 20));
+  },
+
+  applyTheme(name) {
+    const t = THEMES[name] || THEMES.classic;
+    const r = document.documentElement.style;
+    r.setProperty("--window", t.window);
+    r.setProperty("--text", t.text);
+    r.setProperty("--border", t.border);
+    document.documentElement.style.colorScheme = name === "dark" ? "dark" : "light";
+    this.analyzer.setPalette(t);
+  },
+
+  async refreshDevices(selectedId) {
+    const sel = $("device");
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput");
+    sel.innerHTML = "";
+    for (const d of devs) {
+      const o = document.createElement("option");
+      o.value = d.deviceId;
+      o.textContent = d.label || (d.deviceId === "default" ? "Default input" : "Input " + (sel.length + 1));
+      sel.appendChild(o);
+    }
+    if (this.input.label.startsWith("Shared:")) {
+      const o = document.createElement("option");
+      o.value = "__display__"; o.textContent = this.input.label;
+      sel.appendChild(o);
+      sel.value = "__display__";
+    } else if (selectedId && [...sel.options].some(o => o.value === selectedId)) {
+      sel.value = selectedId;
+    }
+  },
+
+  async openDevice(id) {
+    try {
+      const actual = await this.input.openDevice(id);
+      const chosen = id || actual;
+      store.set("deviceId", chosen);
+      this.state = "playing";
+      $("overlay").hidden = true;
+      this.setStatus("Live: " + this.input.label);
+      await this.refreshDevices(chosen);
+    } catch (e) {
+      // Saved device gone? Fall back to the default input once.
+      if (id && (e.name === "OverconstrainedError" || e.name === "NotFoundError")) return this.openDevice("");
+      this.state = "idle";
+      $("overlay").hidden = false;
+      this.setStatus(e.name === "NotAllowedError" ? "Microphone permission denied" : "Error: " + e.message + " (try another input)");
+      // Permission may still have been granted, so list the inputs to pick from.
+      try { await this.refreshDevices(""); } catch {}
+    }
+  },
+
+  async openDisplay() {
+    try {
+      await this.input.openDisplay();
+      this.state = "playing";
+      $("overlay").hidden = true;
+      this.setStatus("Live: " + this.input.label);
+      await this.refreshDevices();
+    } catch (e) {
+      if (e.name !== "NotAllowedError") this.setStatus(e.message);
+    }
+  },
+
+  onInputEnded() {
+    this.state = "idle";
+    this.setStatus("Input ended");
+    $("overlay").hidden = false;
+  },
+
+  togglePause() {
+    if (this.state === "playing") { this.state = "paused"; this.setStatus("Paused"); }
+    else if (this.state === "paused") { this.state = "playing"; this.setStatus("Live: " + this.input.label); }
+  },
+
+  init() {
+    $("gain").value = this.gainDb;
+    $("gainval").textContent = (this.gainDb > 0 ? "+" : "") + this.gainDb + " dB";
+    $("fps").value = String(this.fps);
+    $("theme").value = store.get("theme", "classic");
+    $("zoom").value = String(this.zoom);
+    $("psy").checked = store.get("psy", false);
+    $("bar").hidden = store.get("barHidden", false);
+
+    this.applyTheme($("theme").value);
+    this.layout();
+    this.analyzer.psychedelicModeChanged($("psy").checked);
+    new ResizeObserver(() => this.layout()).observe($("stage"));
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener("change", () => this.layout());
+    this.startTimer();
+
+    $("start").onclick = () => this.openDevice(store.get("deviceId", ""));
+    $("display").onclick = () => this.openDisplay();
+    $("device").onchange = e => { if (e.target.value !== "__display__") this.openDevice(e.target.value); };
+    $("gain").oninput = e => {
+      this.gainDb = +e.target.value; store.set("gainDb", this.gainDb);
+      $("gainval").textContent = (this.gainDb > 0 ? "+" : "") + this.gainDb + " dB";
+    };
+    $("fps").onchange = e => { this.fps = +e.target.value; store.set("fps", this.fps); this.startTimer(); };
+    $("zoom").onchange = e => { this.zoom = +e.target.value; store.set("zoom", this.zoom); this.layout(); };
+    $("theme").onchange = e => { store.set("theme", e.target.value); this.applyTheme(e.target.value); };
+    $("psy").onchange = e => { store.set("psy", e.target.checked); this.analyzer.psychedelicModeChanged(e.target.checked); };
+    navigator.mediaDevices?.addEventListener?.("devicechange", () => { if (this.state !== "idle") this.refreshDevices($("device").value); });
+
+    // Hand keyboard focus back to the page after using a control, so the
+    // Space / F / H shortcuts keep working.
+    $("bar").addEventListener("change", e => e.target.blur());
+    document.addEventListener("keydown", e => {
+      if (e.target.closest("select, input")) return;
+      if (e.code === "Space") { e.preventDefault(); this.togglePause(); }
+      else if (e.key === "f" || e.key === "F") {
+        document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      } else if (e.key === "h" || e.key === "H") {
+        $("bar").hidden = !$("bar").hidden; store.set("barHidden", $("bar").hidden);
+      }
+    });
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      $("start").disabled = true;
+      this.setStatus("Microphone needs a secure page (https:// or localhost)");
+    }
+  },
+};
+
+app.init();
+window.__analyzer = app; // for automated tests
+</script>
+</body>
+</html>
