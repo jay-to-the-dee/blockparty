@@ -82,6 +82,10 @@ well, 10 rows of blocks on black:
   needs private macOS calls (the ones Pock and MTMR use); if a macOS release
   drops them, the button just doesn't appear.
 
+The analyzer is drawn at the width of the part of the Touch Bar that is
+visible. Nyanalyzer Cat, Rainbow Dash and the Sonogram, which draw their
+newest content at the right, sit at the right-hand end.
+
 *View → Analyzer on Touch Bar* turns both off. `src/touchbaranalyzer.cpp`
 runs a second, never-shown copy of the analyzer and steps it one frame per
 image; `src/mactouchbar.mm` puts the images on the Touch Bar.

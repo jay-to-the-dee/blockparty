@@ -57,8 +57,11 @@ const Dfr& dfr() {
 }
 }  // namespace
 
-// Shows the frames it is given; as wide as the Touch Bar allows.
+// Shows the frames it is given; as wide as the Touch Bar allows. The frames
+// go in a sublayer that covers only the visible part of the view, so if the
+// Touch Bar clips the view, the whole analyzer still shows, nothing cut off.
 @interface MAAnalyzerView : NSView
+@property(nonatomic, strong) CALayer* imageLayer;
 @end
 
 @implementation MAAnalyzerView
@@ -66,8 +69,10 @@ const Dfr& dfr() {
   if ((self = [super initWithFrame:frame])) {
     self.wantsLayer = YES;
     self.layer.backgroundColor = NSColor.blackColor.CGColor;
-    self.layer.contentsGravity = kCAGravityResize;
-    self.layer.magnificationFilter = kCAFilterNearest;
+    _imageLayer = [CALayer layer];
+    _imageLayer.contentsGravity = kCAGravityResize;
+    _imageLayer.magnificationFilter = kCAFilterNearest;
+    [self.layer addSublayer:_imageLayer];
     self.translatesAutoresizingMaskIntoConstraints = NO;
     [self.widthAnchor constraintLessThanOrEqualToConstant:1085].active = YES;
     NSLayoutConstraint* wide = [self.widthAnchor constraintEqualToConstant:1085];
@@ -82,7 +87,7 @@ const Dfr& dfr() {
   return YES;
 }
 - (BOOL)onScreen {
-  return self.window != nil && !self.hiddenOrHasHiddenAncestor && self.bounds.size.width > 8;
+  return self.window != nil && !self.hiddenOrHasHiddenAncestor && self.visibleRect.size.width > 8;
 }
 @end
 
@@ -241,6 +246,14 @@ void MacTouchBar::housekeeping() {
   const int interval = 1000 / analyzer_->framerate();
   if (frame_timer_->interval() != interval) frame_timer_->setInterval(interval);
 
+  // Right-anchored analyzers go at the right-hand end of the bar.
+  NSArray<NSTouchBarItemIdentifier>* ids =
+      analyzer_->anchoredRight() ? @[ NSTouchBarItemIdentifierFlexibleSpace, kAnalyzerItem ]
+                                 : @[ kAnalyzerItem ];
+  for (NSTouchBar* bar in @[ d->app_bar, d->modal_bar ]) {
+    if (![bar.defaultItemIdentifiers isEqualToArray:ids]) bar.defaultItemIdentifiers = ids;
+  }
+
   // Qt can replace the window (e.g. when "on top" changes), so keep handing
   // the Touch Bar to whichever NSWindow is current.
   if (window_->isVisible()) {
@@ -261,13 +274,17 @@ void MacTouchBar::tick() {
   }
   if (!shown) return;  // nothing on the Touch Bar: draw nothing
 
-  const NSSize s = shown.bounds.size;
+  // Draw at the size of the part that is actually visible.
+  const NSRect vr = shown.visibleRect;
   const qreal scale = shown.window.backingScaleFactor > 0 ? shown.window.backingScaleFactor : 2;
-  const QImage img = analyzer_->frame(QSize(qRound(s.width), qRound(s.height)), scale);
+  const QImage img =
+      analyzer_->frame(QSize(qRound(vr.size.width), qRound(vr.size.height)), scale);
   CGImageRef cg = img.toCGImage();
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
-  shown.layer.contents = (__bridge id)cg;
+  shown.imageLayer.frame = NSRectToCGRect(vr);
+  shown.imageLayer.contentsScale = scale;
+  shown.imageLayer.contents = (__bridge id)cg;
   [CATransaction commit];
   CGImageRelease(cg);
 }

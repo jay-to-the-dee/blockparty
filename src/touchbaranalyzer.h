@@ -27,6 +27,11 @@ class TouchBarAnalyzer : public QObject {
   // Re-read the analyzer settings; rebuilds the analyzer if they changed.
   void sync();
   int framerate() const { return framerate_; }
+  // Nyanalyzer Cat, Rainbow Dash and the Sonogram draw their newest content
+  // at the right-hand end, so they belong at the right of the Touch Bar.
+  bool anchoredRight() const {
+    return type_ == QLatin1String("Sonogram") || type_.startsWith(QLatin1String("Rainbow::"));
+  }
 
   // Advance one frame and draw it, size in points at the given scale.
   QImage frame(const QSize& size, qreal scale);
