@@ -60,10 +60,25 @@ void ZoomView::relayout() {
 }
 
 void ZoomView::forward(QMouseEvent* e) {
-  QMouseEvent m(e->type(), mapToScene(e->position().toPoint()), e->globalPosition(),
-                e->button(), e->buttons(), e->modifiers(), e->pointingDevice());
-  QCoreApplication::sendEvent(inner_, &m);
-  e->setAccepted(m.isAccepted());
+  // As Qt does for ordinary widgets: the event goes to the widget under the
+  // pointer (an analyzer, which may handle drags), and up to its parents
+  // (the container, with the menus) for as long as it is ignored. A widget
+  // that takes a press gets the rest of that drag.
+  const QPointF pos = mapToScene(e->position().toPoint());
+  QWidget* target = grabber_;
+  if (!target) target = inner_->childAt(pos.toPoint());
+  if (!target) target = inner_;
+  bool accepted = false;
+  for (QWidget* w = target; w && !accepted; w = (w == inner_ ? nullptr : w->parentWidget())) {
+    const QPointF local = w == inner_ ? pos : w->mapFrom(inner_, pos);
+    QMouseEvent m(e->type(), local, e->globalPosition(), e->button(), e->buttons(),
+                  e->modifiers(), e->pointingDevice());
+    QCoreApplication::sendEvent(w, &m);
+    accepted = m.isAccepted();
+    if (accepted && e->type() == QEvent::MouseButtonPress) grabber_ = w;
+  }
+  if (e->type() == QEvent::MouseButtonRelease && e->buttons() == Qt::NoButton) grabber_ = nullptr;
+  e->setAccepted(accepted);
 }
 
 void ZoomView::mousePressEvent(QMouseEvent* e) { forward(e); }

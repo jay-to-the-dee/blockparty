@@ -84,6 +84,19 @@ Local differences: 3D Bars sorts faces instead of using a depth buffer and is
 stepped at the original 15 ms; the soft ones draw into a smaller canvas that
 is scaled up; antialiasing is off, as in the originals.
 
+Two additions that Amarok 1.4 didn't have:
+
+- **Drag to turn 3D Bars.** Hold the left button on it and move the mouse:
+  left/right turns the scene about its vertical axis, up/down tilts it.
+  Let go and the usual slow tumble carries on from where you left it. A plain
+  click still opens the menu and a double-click still goes full screen. (The
+  Touch Bar copy keeps its own tumble.)
+- **HD swirl textures.** Swirls uses `data/amarok/wirl1-hd.png` and
+  `wirl2-hd.png`: Amarok's 128 px `wirl1.png`/`wirl2.png` upscaled 4× to
+  512 px with the `4x_foolhardy_Remacri` ESRGAN model (RGB through the model,
+  alpha with Lanczos), so they stay sharp on Retina screens. The originals are
+  kept alongside.
+
 | Control | |
 |---|---|
 | Input | any audio input, plus **System audio (what's playing)**: on Linux it runs a PipeWire `pw-loopback` for you, on macOS 14.2+ it uses a Core Audio process tap |

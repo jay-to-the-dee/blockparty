@@ -19,6 +19,13 @@ class GLAnalyzer : public GLBase {
  protected:
   void resized(const QSize& px) override;
   void frame(const Analyzer::Scope& s) override;
+  // Mic Analyzer addition: drag with the left button to turn the scene; it
+  // carries on turning from there when let go. A click without a drag still
+  // reaches the container (menu, double-click for full screen).
+  void mousePressEvent(QMouseEvent* e) override;
+  void mouseMoveEvent(QMouseEvent* e) override;
+  void mouseReleaseEvent(QMouseEvent* e) override;
+  void mouseDoubleClickEvent(QMouseEvent* e) override;
 
  private:
   struct Peak {
@@ -45,4 +52,6 @@ class GLAnalyzer : public GLBase {
   float peak_ = 0;
   int drawcount_ = 0;
   double pending_ = 0;  // seconds not yet stepped
+  bool dragging_ = false, dragged_ = false;
+  QPointF press_, last_;
 };

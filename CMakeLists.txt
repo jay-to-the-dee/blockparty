@@ -58,6 +58,7 @@ qt_add_resources(mic-analyzer "amarok_data"
   PREFIX "/amarok"
   BASE data/amarok
   FILES data/amarok/dot.png data/amarok/wirl1.png data/amarok/wirl2.png
+        data/amarok/wirl1-hd.png data/amarok/wirl2-hd.png
         data/amarok/ball.png data/amarok/grid.png
 )
 

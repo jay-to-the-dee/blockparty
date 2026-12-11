@@ -8,6 +8,7 @@
 // 15 ms timer and its motion is per frame, so frames are stepped at 15 ms.
 #include "glanalyzer.h"
 
+#include <QMouseEvent>
 #include <algorithm>
 
 using GlPort::Blend;
@@ -66,7 +67,7 @@ void GLAnalyzer::step(const Analyzer::Scope& s) {
   if (s.size() < 32) return;
   const uint offset = s.size() == 64 ? 8 : 0;
 
-  scene_.rotate(0.25f, 0.0f, 1.0f, 0.5f);  // rotate the scene
+  if (!dragging_) scene_.rotate(0.25f, 0.0f, 1.0f, 0.5f);  // rotate the scene
   faces_.clear();
   lines_.clear();
   drawFloor();
@@ -134,3 +135,37 @@ void GLAnalyzer::drawPeak(float xPos, float ypos) {
   m.scale(1.0f, 1.0f, 3.0f);
   cube(m, {1.0f, 0.0f, 0.0f});  // red
 }
+
+void GLAnalyzer::mousePressEvent(QMouseEvent* e) {
+  if (e->button() != Qt::LeftButton) return e->ignore();
+  dragging_ = true;
+  dragged_ = false;
+  press_ = last_ = e->position();
+  e->accept();
+}
+
+void GLAnalyzer::mouseMoveEvent(QMouseEvent* e) {
+  if (!dragging_ || !(e->buttons() & Qt::LeftButton)) return e->ignore();
+  if (!dragged_ && (e->position() - press_).manhattanLength() < 4) return e->accept();
+  dragged_ = true;
+  const QPointF d = e->position() - last_;
+  last_ = e->position();
+  // Turn in screen space: across the window about the vertical axis, up and
+  // down about the horizontal one, half a degree per pixel.
+  QMatrix4x4 r;
+  r.rotate(d.x() * 0.5f, 0, 1, 0);
+  r.rotate(d.y() * 0.5f, 1, 0, 0);
+  scene_ = r * scene_;
+  e->accept();
+}
+
+void GLAnalyzer::mouseReleaseEvent(QMouseEvent* e) {
+  if (e->button() != Qt::LeftButton || !dragging_) return e->ignore();
+  dragging_ = false;
+  // A drag is ours; a plain click goes on to the container.
+  if (dragged_) e->accept(); else e->ignore();
+}
+
+// QWidget's default turns a double-click into a press; leave it to the
+// container instead (full screen).
+void GLAnalyzer::mouseDoubleClickEvent(QMouseEvent* e) { e->ignore(); }

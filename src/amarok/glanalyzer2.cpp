@@ -14,10 +14,12 @@ using GlPort::Rgba;
 
 const char* GLAnalyzer2::kName = QT_TRANSLATE_NOOP("AnalyzerContainer", "Swirls (Amarok)");
 
-GLAnalyzer2::GLAnalyzer2(QWidget* parent) : GLBase(parent, 640) {
+// The swirl textures are 4x upscales (Remacri ESRGAN) of the 128 px originals;
+// a 960 px canvas shows their detail without costing much.
+GLAnalyzer2::GLAnalyzer2(QWidget* parent) : GLBase(parent, 960) {
   const QImage dot = GlPort::texture("dot");
-  w1_ = GlPort::texture("wirl1");
-  w2_ = GlPort::texture("wirl2");
+  w1_ = GlPort::texture("wirl1-hd");
+  w2_ = GlPort::texture("wirl2-hd");
   green_ = GlPort::tinted(dot, {0.0f, 1.0f, 0.0f, 1.0f});
   red_ = GlPort::tinted(dot, {1.0f, 0.0f, 0.0f, 1.0f});
   blue_ = GlPort::tinted(dot, {0.0f, 0.4f, 1.0f, 1.0f});

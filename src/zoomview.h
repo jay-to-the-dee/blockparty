@@ -33,6 +33,7 @@ class ZoomView : public QGraphicsView {
   void forward(QMouseEvent* e);
 
   QWidget* inner_;
+  QWidget* grabber_ = nullptr;  // the widget that took the last button press
 
   QGraphicsProxyWidget* proxy_;
   int zoom_ = 1;
