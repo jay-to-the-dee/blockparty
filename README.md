@@ -46,8 +46,10 @@ Click **Start microphone** and allow access.
 The native app. `src/analyzers/` holds Clementine's analyzer sources
 **verbatim** from
 [clementine-player/Clementine](https://github.com/clementine-player/Clementine)
-commit `8faaadb8264c75daddcb4bd88372f5da2c99b5bd`, with no local changes, and
-`data/` holds the two Rainbow analyzer images. Small headers in `src/shim/`
+commit `8faaadb8264c75daddcb4bd88372f5da2c99b5bd`, and `data/` holds the two
+Rainbow analyzer images. The one local change: `analyzercontainer.cpp` gains
+three includes and three `AddAnalyzerType` lines (marked "Mic Analyzer") to
+add the Amarok OpenGL analyzers below to the menu. Small headers in `src/shim/`
 stand in for the parts of Clementine they include, and `src/micengine.cpp`
 replaces the GStreamer engine: it captures from a live input in whatever
 sample format the device delivers, converts to the interleaved stereo int16
@@ -57,6 +59,30 @@ buffer.
 All of Clementine's analyzers are there: right-click (or single-click) the
 analyzer for Block, Bar, Boom, Sonogram, Turbine, Nyanalyzer Cat and Rainbow
 Dash, the framerate and psychedelic colours. Double-click toggles full screen.
+
+### Amarok 1.4's OpenGL analyzers
+
+Amarok 1.4 also had three OpenGL analyzers (in builds with OpenGL support)
+that Clementine never took over. They are back, in the same menu:
+
+- **3D Bars (Amarok)**: Adam Pigg's `GLAnalyzer`. Bars with red peak blocks on
+  a floor, in a slowly tumbling scene that leaves fading trails.
+- **Swirls (Amarok)**: Enrico Ros's `GLAnalyzer2`. Two counter-rotating
+  swirls and three glowing dots that swell with the music.
+- **Bouncing Balls (Amarok)**: Enrico Ros's `GLAnalyzer3`. Balls bounce
+  between two paddles the music kicks; the camera rolls on the beat and a grid
+  flashes past when the energy drops.
+
+They are ported line by line from Amarok 1.4.10 (`src/analyzers/glanalyzer*.cpp`
+at commit `8384c48`), with the textures from its `src/data/` in
+`data/amarok/`, but they draw with QPainter instead of OpenGL:
+`src/amarok/glport.cpp` stands in for the bits of fixed-function OpenGL they
+used (matrices, perspective with near-plane clipping, shaded and textured
+quads, additive blending). That keeps them ordinary analyzers, so they also
+work at 2x/3x and on the Touch Bar, and avoids macOS's deprecated OpenGL.
+Local differences: 3D Bars sorts faces instead of using a depth buffer and is
+stepped at the original 15 ms; the soft ones draw into a smaller canvas that
+is scaled up; antialiasing is off, as in the originals.
 
 | Control | |
 |---|---|
@@ -142,7 +168,8 @@ The analyzers began in **Amarok 1.4**, the KDE music player, by Max Howell,
 Mark Kretschmann and Stanislav Karchebny, with Melchior Franz's fast Hartley
 transform. **Clementine** grew out of Amarok 1.4 and carried them forward;
 its analyzer code is by David Sansome, John Maguire, Mark Furneaux, Krzysztof
-Sobiecki, Andrew Reading and other Clementine contributors. The app's About
-box says the same.
+Sobiecki, Andrew Reading and other Clementine contributors. The three OpenGL
+analyzers are Amarok 1.4's, by Adam Pigg (3D Bars) and Enrico Ros (Swirls,
+Bouncing Balls), GPL-2.0-or-later. The app's About box says the same.
 
 GPL-3.0-or-later, inherited from Clementine.

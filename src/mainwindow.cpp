@@ -498,6 +498,8 @@ void MainWindow::showAbout() {
          "grew out of Amarok 1.4 and carried them forward; its developers "
          "include David Sansome, John Maguire and many others. Their code is "
          "used here unchanged.</p>"
+         "<p>3D Bars, Swirls and Bouncing Balls are Amarok 1.4's OpenGL "
+         "analyzers by Adam Pigg and Enrico Ros, ported to QPainter.</p>"
          "<p>Licensed under the GNU GPL, version 3 or later.</p>")
           .arg(QApplication::applicationVersion()));
 }

@@ -1,0 +1,48 @@
+// Copyright 2004, Adam Pigg <adam@piggz.co.uk> (Amarok 1.4, GLAnalyzer)
+// Copyright 2026, Mic Analyzer contributors: QPainter port.
+// GPL-2.0-or-later (original), used here under GPL-3.0-or-later.
+#pragma once
+
+#include <vector>
+
+#include "glbase.h"
+
+// Amarok's "3D bars": 32 bars and red peak blocks on a floor, in a slowly
+// tumbling orthographic scene that leaves fading trails.
+class GLAnalyzer : public GLBase {
+  Q_OBJECT
+
+ public:
+  Q_INVOKABLE explicit GLAnalyzer(QWidget* parent);
+  static const char* kName;
+
+ protected:
+  void resized(const QSize& px) override;
+  void frame(const Analyzer::Scope& s) override;
+
+ private:
+  struct Peak {
+    float level = 0;
+    int delay = 0;
+  };
+  struct Face {
+    float depth;
+    std::vector<QVector3D> eye;
+    GlPort::Rgba color;
+  };
+
+  void step(const Analyzer::Scope& s);  // one of the original 15 ms frames
+  void cube(const QMatrix4x4& m, const GlPort::Rgba& c);
+  void drawBar(float x, float height);
+  void drawPeak(float x, float y);
+  void drawFloor();
+
+  std::vector<float> oldy_;
+  std::vector<Peak> peaks_;
+  std::vector<Face> faces_;  // this step's cubes, drawn back to front
+  std::vector<std::pair<QVector3D, QVector3D>> lines_;
+  QMatrix4x4 scene_;  // the accumulated rotation
+  float peak_ = 0;
+  int drawcount_ = 0;
+  double pending_ = 0;  // seconds not yet stepped
+};

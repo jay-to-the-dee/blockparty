@@ -12,6 +12,9 @@
 #include "analyzers/rainbowanalyzer.h"
 #include "analyzers/sonogram.h"
 #include "analyzers/turbine.h"
+#include "amarok/glanalyzer.h"
+#include "amarok/glanalyzer2.h"
+#include "amarok/glanalyzer3.h"
 
 namespace {
 
@@ -67,7 +70,8 @@ void TouchBarAnalyzer::sync() {
     std::function<void()>* n = &next_frame_;
     for (auto* a : {make<BlockAnalyzer>(type, h, n), make<BarAnalyzer>(type, h, n),
                     make<BoomAnalyzer>(type, h, n), make<Sonogram>(type, h, n),
-                    make<TurbineAnalyzer>(type, h, n),
+                    make<TurbineAnalyzer>(type, h, n), make<GLAnalyzer>(type, h, n),
+                    make<GLAnalyzer2>(type, h, n), make<GLAnalyzer3>(type, h, n),
                     make<Rainbow::NyanCatAnalyzer>(type, h, n),
                     make<Rainbow::RainbowDashAnalyzer>(type, h, n)}) {
       if (a) analyzer_ = a;

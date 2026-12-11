@@ -35,6 +35,10 @@
 #include "rainbowanalyzer.h"
 #include "sonogram.h"
 #include "turbine.h"
+// Mic Analyzer: Amarok 1.4's OpenGL analyzers, ported to QPainter.
+#include "amarok/glanalyzer.h"
+#include "amarok/glanalyzer2.h"
+#include "amarok/glanalyzer3.h"
 
 const char* AnalyzerContainer::kSettingsGroup = "Analyzer";
 const char* AnalyzerContainer::kSettingsFramerate = "framerate";
@@ -77,6 +81,9 @@ AnalyzerContainer::AnalyzerContainer(QWidget* parent)
   AddAnalyzerType<BoomAnalyzer>();
   AddAnalyzerType<Sonogram>();
   AddAnalyzerType<TurbineAnalyzer>();
+  AddAnalyzerType<GLAnalyzer>();   // Mic Analyzer: from Amarok 1.4
+  AddAnalyzerType<GLAnalyzer2>();  // Mic Analyzer: from Amarok 1.4
+  AddAnalyzerType<GLAnalyzer3>();  // Mic Analyzer: from Amarok 1.4
   AddAnalyzerType<Rainbow::NyanCatAnalyzer>();
   AddAnalyzerType<Rainbow::RainbowDashAnalyzer>();
 

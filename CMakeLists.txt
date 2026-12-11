@@ -19,6 +19,15 @@ set(ANALYZERS
   src/analyzers/turbine.cpp           src/analyzers/turbine.h
 )
 
+# Amarok 1.4's OpenGL analyzers, ported to QPainter.
+set(AMAROK_GL
+  src/amarok/glport.cpp      src/amarok/glport.h
+  src/amarok/glbase.cpp      src/amarok/glbase.h
+  src/amarok/glanalyzer.cpp  src/amarok/glanalyzer.h
+  src/amarok/glanalyzer2.cpp src/amarok/glanalyzer2.h
+  src/amarok/glanalyzer3.cpp src/amarok/glanalyzer3.h
+)
+
 qt_add_executable(mic-analyzer MACOSX_BUNDLE
   src/main.cpp
   src/mainwindow.cpp src/mainwindow.h
@@ -27,6 +36,7 @@ qt_add_executable(mic-analyzer MACOSX_BUNDLE
   src/touchbaranalyzer.cpp src/touchbaranalyzer.h
   src/zoomview.cpp src/zoomview.h
   ${ANALYZERS}
+  ${AMAROK_GL}
 )
 
 # The Rainbow analyzers load ":/nyancat.png" and ":/rainbowdash.png".
@@ -41,6 +51,14 @@ qt_add_resources(mic-analyzer "app_icon"
   PREFIX "/"
   BASE icons
   FILES icons/mic-analyzer-256.png icons/mic-analyzer-32.png
+)
+
+# Their textures, from Amarok 1.4.10 src/data, as ":/amarok/<name>.png".
+qt_add_resources(mic-analyzer "amarok_data"
+  PREFIX "/amarok"
+  BASE data/amarok
+  FILES data/amarok/dot.png data/amarok/wirl1.png data/amarok/wirl2.png
+        data/amarok/ball.png data/amarok/grid.png
 )
 
 target_include_directories(mic-analyzer PRIVATE src src/shim src/analyzers)
