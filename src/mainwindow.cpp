@@ -209,7 +209,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
 }
 
 MainWindow::~MainWindow() {
-  stopSystemAudio();
+  stopSystemAudio(true);
 #ifdef Q_OS_MACOS
   delete mac_audio_;
 #endif
@@ -348,10 +348,11 @@ void MainWindow::startSystemAudio() {
   openWhenListed(30, openWhenListed);
 }
 
-void MainWindow::stopSystemAudio() {
+void MainWindow::stopSystemAudio(bool quitting) {
+  Q_UNUSED(quitting);  // only matters on macOS
 #ifdef Q_OS_MACOS
   if (mac_audio_ && mac_audio_->running()) {
-    mac_audio_->stop();
+    mac_audio_->stop(!quitting);
     engine_->close();
   }
 #endif
@@ -394,6 +395,6 @@ void MainWindow::keyPressEvent(QKeyEvent* e) {
 void MainWindow::closeEvent(QCloseEvent* e) {
   QSettings().setValue(kGeometry, saveGeometry());
   engine_->close();
-  stopSystemAudio();
+  stopSystemAudio(true);
   QMainWindow::closeEvent(e);
 }

@@ -34,7 +34,7 @@ class MainWindow : public QMainWindow {
   void openSelected();
   void openId(const QByteArray& id);
   void startSystemAudio();
-  void stopSystemAudio();
+  void stopSystemAudio(bool quitting = false);
   void populateInputs();
   void setStatus(const QString& text);
   void toggleFullScreen();

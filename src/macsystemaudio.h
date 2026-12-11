@@ -24,7 +24,9 @@ class MacSystemAudio {
   // called on the GUI thread.
   bool start(MicEngine* engine, QString* error,
              std::function<void(const QString&)> on_async_error);
-  void stop();
+  // Stops capture. With wait_for_pending false (when quitting) it returns at
+  // once if the set-up is still waiting on the permission prompt.
+  void stop(bool wait_for_pending = true);
   bool running() const;
 
  private:

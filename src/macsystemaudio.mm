@@ -19,11 +19,13 @@
 #include <QCoreApplication>
 #include <QtDebug>
 #include <algorithm>
+#include <atomic>
 #include <vector>
 
 #include "micengine.h"
 
 struct MacSystemAudio::Impl {
+  std::atomic<bool> pending{false};  // set-up still waiting in coreaudiod
   AudioObjectID tap = kAudioObjectUnknown;
   AudioObjectID aggregate = kAudioObjectUnknown;
   AudioDeviceIOProcID proc = nullptr;
@@ -105,14 +107,14 @@ void deliver(MicEngine* engine, const AudioBufferList* in, bool interleaved,
 
 MacSystemAudio::MacSystemAudio() : d(new Impl) {}
 
-MacSystemAudio::~MacSystemAudio() { stop(); }
+MacSystemAudio::~MacSystemAudio() { stop(false); }
 
 bool MacSystemAudio::isSupported() {
   if (@available(macOS 14.2, *)) return true;
   return false;
 }
 
-bool MacSystemAudio::running() const { return d->proc != nullptr; }
+bool MacSystemAudio::running() const { return d->aggregate != kAudioObjectUnknown; }
 
 bool MacSystemAudio::start(MicEngine* engine, QString* error,
                            std::function<void(const QString&)> on_async_error) {
@@ -173,36 +175,42 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error,
 
     d->queue = dispatch_queue_create("io.github.jay-to-the-dee.micanalyzer.systemaudio",
                                      DISPATCH_QUEUE_SERIAL);
-    Impl* impl = d.get();
-    err = AudioDeviceCreateIOProcIDWithBlock(
-        &d->proc, d->aggregate, d->queue,
-        ^(const AudioTimeStamp*, const AudioBufferList* in, const AudioTimeStamp*,
-          AudioBufferList*, const AudioTimeStamp*) {
-          deliver(engine, in, interleaved, impl->scratch);
-        });
-    if (err != noErr) {
-      engine->close();
-      return fail(QStringLiteral("creating the IO callback"), err);
-    }
-
-    // The first AudioDeviceStart() blocks until the user answers the
-    // "system audio recording" prompt, so don't do it on the GUI thread.
     d->control = dispatch_queue_create("io.github.jay-to-the-dee.micanalyzer.control",
                                        DISPATCH_QUEUE_SERIAL);
+
+    // Registering the IO callback and starting the device both wait in
+    // coreaudiod until the user answers the "system audio recording"
+    // prompt the first time (forever, where nobody can answer it), so do
+    // them off the GUI thread. stop() synchronises with this queue.
+    Impl* impl = d.get();
     const AudioObjectID aggregate = d->aggregate;
-    const AudioDeviceIOProcID proc = d->proc;
+    dispatch_queue_t io_queue = d->queue;
     const double rate = asbd.mSampleRate;
     const UInt32 channels = asbd.mChannelsPerFrame;
+    impl->pending = true;
     dispatch_async(d->control, ^{
-      const OSStatus s = AudioDeviceStart(aggregate, proc);
+      AudioDeviceIOProcID proc = nullptr;
+      const char* step = "creating the IO callback";
+      OSStatus s = AudioDeviceCreateIOProcIDWithBlock(
+          &proc, aggregate, io_queue,
+          ^(const AudioTimeStamp*, const AudioBufferList* in, const AudioTimeStamp*,
+            AudioBufferList*, const AudioTimeStamp*) {
+            deliver(engine, in, interleaved, impl->scratch);
+          });
+      if (s == noErr) {
+        impl->proc = proc;
+        step = "starting capture";
+        s = AudioDeviceStart(aggregate, proc);
+      }
+      impl->pending = false;
       if (s == noErr) {
         qInfo().noquote() << "System audio tap running:" << rate << "Hz," << channels << "ch,"
                           << (interleaved ? "interleaved" : "planar");
         return;
       }
       const QString msg =
-          QCoreApplication::translate("MacSystemAudio", "System audio: starting capture failed (%1)")
-              .arg(osStatusText(s));
+          QCoreApplication::translate("MacSystemAudio", "System audio: %1 failed (%2)")
+              .arg(QString::fromLatin1(step), osStatusText(s));
       qWarning().noquote() << msg;
       if (on_async_error)
         QMetaObject::invokeMethod(qApp, [on_async_error, msg] { on_async_error(msg); },
@@ -214,9 +222,17 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error,
   return false;
 }
 
-void MacSystemAudio::stop() {
+void MacSystemAudio::stop(bool wait_for_pending) {
+  if (d->pending && !wait_for_pending) {
+    // Quitting while macOS's permission prompt is still open: don't wait
+    // for it. coreaudiod drops the tap and aggregate when the process ends.
+    // The pending block still points at Impl, so leave that allocated.
+    (void)d.release();
+    d.reset(new Impl);
+    return;
+  }
   if (d->control) {
-    dispatch_sync(d->control, ^{});  // wait for a pending start to finish
+    dispatch_sync(d->control, ^{});  // wait for a pending set-up to finish
     d->control = nil;
   }
   if (d->proc) {
