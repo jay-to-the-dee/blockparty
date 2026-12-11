@@ -5,6 +5,8 @@
 
 class AnalyzerContainer;
 class LevelMeter;
+class QAction;
+class QCheckBox;
 class MacSystemAudio;
 class MicEngine;
 class QComboBox;
@@ -40,6 +42,8 @@ class MainWindow : public QMainWindow {
   void toggleFullScreen();
   void toggleBar();
   void togglePause();
+  void setOnTop(bool on);
+  void showAbout();
 
   MicEngine* engine_;
   AnalyzerContainer* analyzer_;
@@ -51,6 +55,10 @@ class MainWindow : public QMainWindow {
   QComboBox* theme_;
   QComboBox* scale_;
   QLabel* status_;
+  QAction* on_top_;
+  QAction* hide_bar_;
+  QAction* pause_;
+  QCheckBox* on_top_box_;
   QTimer* level_timer_;
   bool populating_ = false;
   QProcess* loopback_ = nullptr;       // Linux: PipeWire loopback for system audio

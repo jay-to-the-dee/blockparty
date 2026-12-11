@@ -3,16 +3,21 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
 #include <QMediaDevices>
 #include <QPointer>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QStyle>
 #include <QStyleFactory>
@@ -37,6 +42,7 @@ const char* kTheme = "window/theme";
 const char* kScale = "window/blockScale";
 const char* kGeometry = "window/geometry";
 const char* kBarHidden = "window/barHidden";
+const char* kOnTop = "window/onTop";
 
 // Linux: Qt (like Chrome) leaves PipeWire's "Monitor of ..." sources out of
 // its input list, so "System audio" runs a pw-loopback that turns the
@@ -93,10 +99,40 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   // analyzer, framerate and psychedelic colours, and remembers them.
   analyzer_ = new AnalyzerContainer(central);
   analyzer_->SetEngine(engine_);
-  QAction* fullscreen = new QAction(tr("Full screen"), this);
+  // Keeps the window above others, e.g. beside Spotify while you use it.
+  on_top_ = new QAction(tr("Always on Top"), this);
+  on_top_->setCheckable(true);
+  on_top_->setShortcut(QKeySequence(Qt::Key_T));
+  connect(on_top_, &QAction::toggled, this, &MainWindow::setOnTop);
+  analyzer_->SetActions(on_top_);
+  QAction* about = new QAction(tr("About Mic Analyzer"), this);
+  about->setMenuRole(QAction::AboutRole);  // macOS: the application menu
+  connect(about, &QAction::triggered, this, &MainWindow::showAbout);
+  analyzer_->SetActions(about);
+  QAction* fullscreen = new QAction(tr("Full Screen"), this);
   fullscreen->setShortcut(QKeySequence(Qt::Key_F));
   connect(fullscreen, &QAction::triggered, this, &MainWindow::toggleFullScreen);
-  analyzer_->SetActions(fullscreen);  // double-click toggles it, as in Clementine
+  // The last action set is the double-click one: full screen, as in Clementine.
+  analyzer_->SetActions(fullscreen);
+  hide_bar_ = new QAction(tr("Hide Controls"), this);
+  hide_bar_->setCheckable(true);
+  hide_bar_->setShortcut(QKeySequence(Qt::Key_H));
+  connect(hide_bar_, &QAction::triggered, this, &MainWindow::toggleBar);
+  pause_ = new QAction(tr("Pause"), this);
+  pause_->setCheckable(true);
+  pause_->setShortcut(QKeySequence(Qt::Key_Space));
+  connect(pause_, &QAction::triggered, this, &MainWindow::togglePause);
+  for (QAction* a : {on_top_, fullscreen, hide_bar_, pause_}) addAction(a);
+#ifdef Q_OS_MACOS
+  // The Mac menu bar; other platforms keep the window free of a menu bar.
+  QMenu* view = menuBar()->addMenu(tr("View"));
+  view->addAction(on_top_);
+  view->addAction(fullscreen);
+  view->addAction(hide_bar_);
+  view->addSeparator();
+  view->addAction(pause_);
+  view->addAction(about);  // AboutRole: Qt moves it into the application menu
+#endif
   v->addWidget(analyzer_, 1);
 
   bar_ = new QWidget(central);
@@ -139,6 +175,18 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   h->addWidget(new QLabel(tr("Size"), bar_));
   h->addWidget(scale_);
 
+  on_top_box_ = new QCheckBox(tr("On top"), bar_);
+  on_top_box_->setToolTip(tr("Keep this window above other windows (T)"));
+  on_top_box_->setFocusPolicy(Qt::ClickFocus);
+  h->addSpacing(8);
+  h->addWidget(on_top_box_);
+  connect(on_top_box_, &QCheckBox::toggled, on_top_, &QAction::setChecked);
+  connect(on_top_box_, &QCheckBox::clicked, this, [this] { setFocus(); });
+  connect(on_top_, &QAction::toggled, on_top_box_, [this](bool on) {
+    QSignalBlocker b(on_top_box_);
+    on_top_box_->setChecked(on);
+  });
+
   h->addStretch(1);
   status_ = new QLabel(bar_);
   status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -156,6 +204,8 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   theme_->setCurrentIndex(qMax(0, theme_->findData(s.value(kTheme, "classic"))));
   scale_->setCurrentIndex(qMax(0, scale_->findData(s.value(kScale, 1).toInt())));
   bar_->setVisible(!s.value(kBarHidden, false).toBool());
+  hide_bar_->setChecked(!bar_->isVisible());
+  on_top_->setChecked(s.value(kOnTop, false).toBool());  // before the first show
   if (!restoreGeometry(s.value(kGeometry).toByteArray())) resize(900, 320);
 
   connect(gain_, &QSlider::valueChanged, this, [this](int db) {
@@ -203,8 +253,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   connect(gain_, &QSlider::sliderReleased, this, [this] { setFocus(); });
   setFocusPolicy(Qt::StrongFocus);
 
-  addAction(fullscreen);
-  setStatus(tr("Space pause · F full screen · H hide bar · right-click for analyzers"));
+  setStatus(tr("Space pause · T on top · F full screen · H hide bar · right-click for analyzers"));
   populateInputs();
 }
 
@@ -373,18 +422,32 @@ void MainWindow::toggleFullScreen() {
 
 void MainWindow::toggleBar() {
   bar_->setVisible(!bar_->isVisible());
+  hide_bar_->setChecked(!bar_->isVisible());
   QSettings().setValue(kBarHidden, !bar_->isVisible());
 }
 
 void MainWindow::togglePause() {
   engine_->setFrozen(!engine_->frozen());
+  pause_->setChecked(engine_->frozen());
   setStatus(engine_->frozen() ? tr("Paused") : tr("Running"));
+}
+
+void MainWindow::setOnTop(bool on) {
+  QSettings().setValue(kOnTop, on);
+  if (bool(windowFlags() & Qt::WindowStaysOnTopHint) == on) return;
+  // Changing window flags hides a shown window; show it again in place.
+  const bool shown = isVisible();
+  setWindowFlag(Qt::WindowStaysOnTopHint, on);
+  if (shown) {
+    show();
+    raise();
+    activateWindow();
+  }
+  setStatus(on ? tr("Always on top") : tr("Normal window"));
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* e) {
   switch (e->key()) {
-    case Qt::Key_Space: togglePause(); return;
-    case Qt::Key_H: toggleBar(); return;
     case Qt::Key_Escape:
       if (isFullScreen()) toggleFullScreen();
       return;
@@ -397,4 +460,21 @@ void MainWindow::closeEvent(QCloseEvent* e) {
   engine_->close();
   stopSystemAudio(true);
   QMainWindow::closeEvent(e);
+}
+
+void MainWindow::showAbout() {
+  QMessageBox::about(
+      this, tr("About Mic Analyzer"),
+      tr("<h3>Mic Analyzer %1</h3>"
+         "<p>Clementine's spectrum analyzers, fed by a live microphone or "
+         "system audio.</p>"
+         "<p>The analyzers began in <b>Amarok 1.4</b>, the KDE music player, "
+         "by Max Howell, Mark Kretschmann and Stanislav Karchebny, with "
+         "Melchior Franz's fast Hartley transform. <b>Clementine</b> "
+         "(<a href=\"https://www.clementine-player.org/\">clementine-player.org</a>) "
+         "grew out of Amarok 1.4 and carried them forward; its developers "
+         "include David Sansome, John Maguire and many others. Their code is "
+         "used here unchanged.</p>"
+         "<p>Licensed under the GNU GPL, version 3 or later.</p>")
+          .arg(QApplication::applicationVersion()));
 }

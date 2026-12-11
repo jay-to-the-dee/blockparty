@@ -65,7 +65,12 @@ Dash, the framerate and psychedelic colours. Double-click toggles full screen.
 | Level meter | stereo peak meter after gain, −60 to 0 dB: blue, amber from −9 dB, red from −3 dB, a 1.5 s peak hold and a clip light; hover for the dB figures |
 | Colours | Classic (Qt Fusion, as in Clementine) or Dark |
 | Size | 1×, 2× or 3× blocks (scales the whole window; applies on restart) |
-| Keys | Space pause · F full screen · H hide the control bar · Esc leave full screen |
+| On top | keeps the window above other apps, e.g. beside Spotify while you use it; also T, the right-click menu and the Mac *View* menu; remembered |
+| Keys | Space pause · T always on top · F full screen · H hide the control bar · Esc leave full screen |
+
+With H to hide the bar and On top ticked, it's a small floating analyzer.
+On the Mac the same commands are in the *View* menu, and *Mic Analyzer →
+About* credits where the analyzers came from.
 
 Test options: `--list-devices`, `--device <text>` (or `--device system`),
 `--format s16|s32|f32|u8`, `--gain <dB>`, `--grab <png> --after <ms>`.
@@ -102,8 +107,19 @@ Recording* (in its *System Audio Recording Only* section).
 in `~/build/mic-analyzer-tools` (no root needed) and adds **Mic Analyzer** to
 the app menu.
 
-## Licence
+## Icon
 
-GPL-3.0-or-later, inherited from Clementine. Original analyzer code by Max
-Howell, Melchior Franz, David Sansome, John Maguire, Mark Furneaux, Krzysztof
-Sobiecki, Andrew Reading and other Clementine contributors.
+`tools/make-icon.py` (Pillow) draws the icon, an original picture of the block
+analyzer, into `icons/`: the macOS `.iconset` (CMake runs `iconutil` on it)
+and the PNGs used for the Linux window, app menu and web page.
+
+## Credits and licence
+
+The analyzers began in **Amarok 1.4**, the KDE music player, by Max Howell,
+Mark Kretschmann and Stanislav Karchebny, with Melchior Franz's fast Hartley
+transform. **Clementine** grew out of Amarok 1.4 and carried them forward;
+its analyzer code is by David Sansome, John Maguire, Mark Furneaux, Krzysztof
+Sobiecki, Andrew Reading and other Clementine contributors. The app's About
+box says the same.
+
+GPL-3.0-or-later, inherited from Clementine.

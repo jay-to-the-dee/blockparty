@@ -34,6 +34,13 @@ qt_add_resources(mic-analyzer "clementine_data"
   FILES data/nyancat.png data/rainbowdash.png
 )
 
+# Window icon on Linux and Windows (macOS takes the bundle's .icns).
+qt_add_resources(mic-analyzer "app_icon"
+  PREFIX "/"
+  BASE icons
+  FILES icons/mic-analyzer-256.png icons/mic-analyzer-32.png
+)
+
 target_include_directories(mic-analyzer PRIVATE src src/shim src/analyzers)
 target_compile_definitions(mic-analyzer PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(mic-analyzer PRIVATE Qt6::Widgets Qt6::Multimedia)
@@ -44,7 +51,18 @@ if(APPLE)
   target_sources(mic-analyzer PRIVATE src/macsystemaudio.mm src/macsystemaudio.h)
   set_source_files_properties(src/macsystemaudio.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(mic-analyzer PRIVATE "-framework CoreAudio" "-framework Foundation")
+  # The app icon: iconutil turns the iconset (drawn by tools/make-icon.py)
+  # into an .icns inside the bundle's Resources.
+  set(ICNS "${CMAKE_BINARY_DIR}/MicAnalyzer.icns")
+  file(GLOB ICONSET_PNGS "${CMAKE_SOURCE_DIR}/icons/MicAnalyzer.iconset/*.png")
+  add_custom_command(OUTPUT "${ICNS}"
+    COMMAND iconutil -c icns -o "${ICNS}" "${CMAKE_SOURCE_DIR}/icons/MicAnalyzer.iconset"
+    DEPENDS ${ICONSET_PNGS}
+    COMMENT "Building MicAnalyzer.icns")
+  target_sources(mic-analyzer PRIVATE "${ICNS}")
+  set_source_files_properties("${ICNS}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
   set_target_properties(mic-analyzer PROPERTIES
+    MACOSX_BUNDLE_ICON_FILE "MicAnalyzer"
     OUTPUT_NAME "Mic Analyzer"
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/macos/Info.plist.in"
     MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.jay-to-the-dee.micanalyzer"

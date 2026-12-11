@@ -1,6 +1,7 @@
 // Mic Analyzer: Clementine's spectrum analyzers driven by a live input.
 // Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
 #include <QApplication>
+#include <QIcon>
 #include <QCommandLineParser>
 #include <QMediaDevices>
 #include <QSettings>
@@ -29,6 +30,16 @@ int main(int argc, char* argv[]) {
   QApplication::setApplicationName("Mic Analyzer");
   QApplication::setApplicationVersion(APP_VERSION);
   QApplication::setStyle(QStyleFactory::create("Fusion"));
+#ifndef Q_OS_MACOS  // macOS uses the bundle's icon
+  {
+    QIcon icon;
+    icon.addFile(":/mic-analyzer-32.png");
+    icon.addFile(":/mic-analyzer-256.png");
+    QApplication::setWindowIcon(icon);
+    // Wayland shows the icon of the matching mic-analyzer.desktop entry.
+    QGuiApplication::setDesktopFileName("mic-analyzer");
+  }
+#endif
 
   QCommandLineParser cli;
   cli.setApplicationDescription("Clementine's spectrum analyzers, live from your microphone.");
