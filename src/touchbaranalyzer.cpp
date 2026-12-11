@@ -96,13 +96,14 @@ QImage TouchBarAnalyzer::frame(const QSize& size, qreal scale) {
   img.fill(Qt::black);
   if (!analyzer_ || size.isEmpty()) return img;
 
-  if (host_->size() != size) {
-    host_->resize(size);
-    analyzer_->setGeometry(QRect(QPoint(), size));
-  }
-  // Centre it if the analyzer's maximum width is narrower than the bar.
-  const QSize a = analyzer_->size();
+  // Size the analyzer to the bar every time, not only when the bar changes:
+  // one just switched to in the menu starts out at a default size. Centre it
+  // if its maximum width is narrower than the bar.
+  if (host_->size() != size) host_->resize(size);
+  const QSize a(qMin(size.width(), analyzer_->maximumWidth()), size.height());
+  const QPoint at((size.width() - a.width()) / 2, 0);
+  if (analyzer_->geometry() != QRect(at, a)) analyzer_->setGeometry(QRect(at, a));
   next_frame_();
-  analyzer_->render(&img, QPoint((size.width() - a.width()) / 2, (size.height() - a.height()) / 2));
+  analyzer_->render(&img, at);
   return img;
 }
