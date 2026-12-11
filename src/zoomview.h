@@ -10,7 +10,8 @@ class QGraphicsProxyWidget;
 // pixel drawn zoom times as big. Used for the "Size" setting, so Clementine's
 // 4x2 blocks can become 8x4 or 12x6 at once, without touching their code or
 // the rest of the window. Mouse events (the right-click menu, double-click
-// for full screen) reach the widget as usual.
+// for full screen) go straight to the widget, not through the scene, and its
+// menus stay ordinary popup windows rather than items in the scene.
 class ZoomView : public QGraphicsView {
   Q_OBJECT
 
@@ -21,9 +22,17 @@ class ZoomView : public QGraphicsView {
 
  protected:
   void resizeEvent(QResizeEvent* e) override;
+  void mousePressEvent(QMouseEvent* e) override;
+  void mouseReleaseEvent(QMouseEvent* e) override;
+  void mouseDoubleClickEvent(QMouseEvent* e) override;
+  void mouseMoveEvent(QMouseEvent* e) override;
+  void wheelEvent(QWheelEvent* e) override;
 
  private:
   void relayout();
+  void forward(QMouseEvent* e);
+
+  QWidget* inner_;
 
   QGraphicsProxyWidget* proxy_;
   int zoom_ = 1;
