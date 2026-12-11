@@ -4,6 +4,7 @@
 #include <QMainWindow>
 
 class AnalyzerContainer;
+class LevelMeter;
 class MicEngine;
 class QComboBox;
 class QLabel;
@@ -45,7 +46,7 @@ class MainWindow : public QMainWindow {
   QComboBox* input_;
   QSlider* gain_;
   QLabel* gain_label_;
-  QLabel* level_;
+  LevelMeter* level_;
   QComboBox* theme_;
   QComboBox* scale_;
   QLabel* status_;

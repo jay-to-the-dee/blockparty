@@ -49,8 +49,9 @@ class MicEngine : public QObject, public Engine::Base {
   // Force a capture sample format (for testing); Unknown = device preference.
   void setForcedSampleFormat(QAudioFormat::SampleFormat f) { forced_ = f; }
 
-  // Peak input level since the last call, in dBFS (before gain).
-  double takePeakDb();
+  // Peak levels (0..1, after gain) of each channel since the last call.
+  // Returns false when no input is running.
+  bool takePeaks(float* left, float* right);
 
  signals:
   void inputsChanged();
@@ -75,6 +76,6 @@ class MicEngine : public QObject, public Engine::Base {
 
   double gain_db_ = 0.0;
   float gain_ = 1.0f;
-  float peak_ = 0.0f;
+  float peak_[2] = {0.0f, 0.0f};
   bool frozen_ = false;
 };

@@ -126,10 +126,11 @@ void MicEngine::setGainDb(double db) {
   gain_ = static_cast<float>(std::pow(10.0, db / 20.0));
 }
 
-double MicEngine::takePeakDb() {
-  const float p = peak_;
-  peak_ = 0.0f;
-  return p > 0.0f ? 20.0 * std::log10(p) : -120.0;
+bool MicEngine::takePeaks(float* left, float* right) {
+  *left = peak_[0];
+  *right = peak_[1];
+  peak_[0] = peak_[1] = 0.0f;
+  return source_ != nullptr;
 }
 
 void MicEngine::onReadyRead() {
@@ -151,22 +152,24 @@ void MicEngine::push(const char* data, qint64 bytes) {
   if (bpf <= 0 || channels <= 0) return;
 
   const qint64 frames = bytes / bpf;
-  float peak = peak_;
+  float peak_l = peak_[0], peak_r = peak_[1];
   for (qint64 i = 0; i < frames; ++i) {
     const char* frame = data + i * bpf;
     // normalizedSampleValue() maps every sample format to [-1, 1].
     const float l = format_.normalizedSampleValue(frame);
     const float r = channels > 1 ? format_.normalizedSampleValue(frame + bps) : l;
-    peak = std::max(peak, std::max(std::fabs(l), std::fabs(r)));
+    const float gl = std::clamp(l * gain_, -1.0f, 1.0f);
+    const float gr = std::clamp(r * gain_, -1.0f, 1.0f);
+    peak_l = std::max(peak_l, std::fabs(gl));
+    peak_r = std::max(peak_r, std::fabs(gr));
 
     const qint64 slot = (written_ % kRingFrames) * 2;
-    ring_[slot] = static_cast<int16_t>(
-        std::clamp(std::lround(l * gain_ * 32767.0f), -32768L, 32767L));
-    ring_[slot + 1] = static_cast<int16_t>(
-        std::clamp(std::lround(r * gain_ * 32767.0f), -32768L, 32767L));
+    ring_[slot] = static_cast<int16_t>(std::lround(gl * 32767.0f));
+    ring_[slot + 1] = static_cast<int16_t>(std::lround(gr * 32767.0f));
     ++written_;
   }
-  peak_ = peak;
+  peak_[0] = peak_l;
+  peak_[1] = peak_r;
 
   // Keep any partial frame for next time.
   const qint64 used = frames * bpf;

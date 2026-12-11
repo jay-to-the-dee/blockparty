@@ -23,6 +23,7 @@ qt_add_executable(mic-analyzer MACOSX_BUNDLE
   src/main.cpp
   src/mainwindow.cpp src/mainwindow.h
   src/micengine.cpp  src/micengine.h
+  src/levelmeter.cpp src/levelmeter.h
   ${ANALYZERS}
 )
 

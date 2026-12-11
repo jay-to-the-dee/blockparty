@@ -61,7 +61,7 @@ Dash, the framerate and psychedelic colours. Double-click toggles full screen.
 |---|---|
 | Input | any audio input; on Linux also **System audio (what's playing)**, which runs a PipeWire `pw-loopback` for you |
 | Gain | −12 to +36 dB (default 0 dB) |
-| Level | peak input level before gain, to check something is arriving |
+| Level meter | stereo peak meter after gain, −60 to 0 dB: blue, amber from −9 dB, red from −3 dB, a 1.5 s peak hold and a clip light; hover for the dB figures |
 | Colours | Classic (Qt Fusion, as in Clementine) or Dark |
 | Size | 1×, 2× or 3× blocks (scales the whole window; applies on restart) |
 | Keys | Space pause · F full screen · H hide the control bar · Esc leave full screen |

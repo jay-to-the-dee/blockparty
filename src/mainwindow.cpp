@@ -23,6 +23,7 @@
 #endif
 
 #include "analyzers/analyzercontainer.h"
+#include "levelmeter.h"
 #include "micengine.h"
 
 namespace {
@@ -114,9 +115,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   h->addWidget(gain_);
   h->addWidget(gain_label_);
 
-  level_ = new QLabel(bar_);
-  level_->setMinimumWidth(QFontMetrics(font()).horizontalAdvance("Level −120 dB "));
-  level_->setToolTip(tr("Peak input level before gain"));
+  level_ = new LevelMeter(bar_);
   h->addWidget(level_);
 
   theme_ = new QComboBox(bar_);
@@ -180,10 +179,13 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   });
 
   connect(level_timer_, &QTimer::timeout, this, [this] {
-    const double db = engine_->takePeakDb();
-    level_->setText(db <= -119 ? tr("Level —") : tr("Level %1 dB").arg(qRound(db)));
+    float l, r;
+    if (engine_->takePeaks(&l, &r))
+      level_->setPeaks(l, r);
+    else
+      level_->reset();
   });
-  level_timer_->start(250);
+  level_timer_->start(33);  // ~30 fps, smooth enough for a meter
 
   // Hand focus back to the window after using a control, so the keyboard
   // shortcuts keep working.
