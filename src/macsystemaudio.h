@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QString>
+#include <functional>
 #include <memory>
 
 class MicEngine;
@@ -16,9 +17,13 @@ class MacSystemAudio {
   // True on macOS 14.2 or later, where process taps exist.
   static bool isSupported();
 
-  // Starts the tap and feeds `engine` (which it puts in external mode).
-  // On failure returns false with a message in *error.
-  bool start(MicEngine* engine, QString* error);
+  // Sets up the tap and feeds `engine` (which it puts in external mode).
+  // On failure returns false with a message in *error. The final start runs
+  // in the background, because the first time it waits for the user to
+  // answer macOS's permission prompt; if it then fails, `on_async_error` is
+  // called on the GUI thread.
+  bool start(MicEngine* engine, QString* error,
+             std::function<void(const QString&)> on_async_error);
   void stop();
   bool running() const;
 

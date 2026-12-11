@@ -28,6 +28,7 @@ struct MacSystemAudio::Impl {
   AudioObjectID aggregate = kAudioObjectUnknown;
   AudioDeviceIOProcID proc = nullptr;
   dispatch_queue_t queue = nil;
+  dispatch_queue_t control = nil;  // runs AudioDeviceStart off the GUI thread
   std::vector<float> scratch;  // only touched on `queue`
 };
 
@@ -113,7 +114,8 @@ bool MacSystemAudio::isSupported() {
 
 bool MacSystemAudio::running() const { return d->proc != nullptr; }
 
-bool MacSystemAudio::start(MicEngine* engine, QString* error) {
+bool MacSystemAudio::start(MicEngine* engine, QString* error,
+                           std::function<void(const QString&)> on_async_error) {
   stop();
   if (@available(macOS 14.2, *)) {
     auto fail = [&](const QString& what, OSStatus s) {
@@ -183,14 +185,29 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error) {
       return fail(QStringLiteral("creating the IO callback"), err);
     }
 
-    err = AudioDeviceStart(d->aggregate, d->proc);
-    if (err != noErr) {
-      engine->close();
-      return fail(QStringLiteral("starting capture"), err);
-    }
-    qInfo().noquote() << "System audio tap running:" << asbd.mSampleRate << "Hz,"
-                      << asbd.mChannelsPerFrame << "ch,"
-                      << (interleaved ? "interleaved" : "planar");
+    // The first AudioDeviceStart() blocks until the user answers the
+    // "system audio recording" prompt, so don't do it on the GUI thread.
+    d->control = dispatch_queue_create("io.github.jay-to-the-dee.micanalyzer.control",
+                                       DISPATCH_QUEUE_SERIAL);
+    const AudioObjectID aggregate = d->aggregate;
+    const AudioDeviceIOProcID proc = d->proc;
+    const double rate = asbd.mSampleRate;
+    const UInt32 channels = asbd.mChannelsPerFrame;
+    dispatch_async(d->control, ^{
+      const OSStatus s = AudioDeviceStart(aggregate, proc);
+      if (s == noErr) {
+        qInfo().noquote() << "System audio tap running:" << rate << "Hz," << channels << "ch,"
+                          << (interleaved ? "interleaved" : "planar");
+        return;
+      }
+      const QString msg =
+          QCoreApplication::translate("MacSystemAudio", "System audio: starting capture failed (%1)")
+              .arg(osStatusText(s));
+      qWarning().noquote() << msg;
+      if (on_async_error)
+        QMetaObject::invokeMethod(qApp, [on_async_error, msg] { on_async_error(msg); },
+                                  Qt::QueuedConnection);
+    });
     return true;
   }
   *error = QCoreApplication::translate("MacSystemAudio", "System audio needs macOS 14.2 or later");
@@ -198,6 +215,10 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error) {
 }
 
 void MacSystemAudio::stop() {
+  if (d->control) {
+    dispatch_sync(d->control, ^{});  // wait for a pending start to finish
+    d->control = nil;
+  }
   if (d->proc) {
     AudioDeviceStop(d->aggregate, d->proc);
     AudioDeviceDestroyIOProcID(d->aggregate, d->proc);

@@ -9,6 +9,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMediaDevices>
+#include <QPointer>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QSettings>
@@ -298,7 +299,13 @@ void MainWindow::startSystemAudio() {
 #ifdef Q_OS_MACOS
   if (!mac_audio_) mac_audio_ = new MacSystemAudio;
   QString err;
-  if (mac_audio_->start(engine_, &err))
+  QPointer<MainWindow> self(this);
+  if (mac_audio_->start(engine_, &err, [self](const QString& message) {
+        if (!self) return;
+        self->stopSystemAudio();
+        self->setStatus(message);
+        self->populateInputs();
+      }))
     setStatus(tr("System audio · if nothing moves, allow Mic Analyzer in Privacy & Security → "
                  "Screen & System Audio Recording"));
   else
