@@ -83,11 +83,21 @@ jobs:
       - name: Smoke test (system audio input)
         continue-on-error: true
         run: |
-          # The runner can't grant the system-audio permission, so this only
-          # checks that the tap and aggregate device start without crashing.
-          QT_QPA_PLATFORM=offscreen perl -e 'alarm 60; exec @ARGV' \
-            "build/Mic Analyzer.app/Contents/MacOS/Mic Analyzer" --device system \
-            --grab "$PWD/smoke-system.png" --after 3000 2>&1 | grep -vE 'qt.core.plugin|^$' | tail -15
+          # The runner can't grant the system-audio permission, so this checks
+          # that choosing System audio leaves the app responsive; if it hangs,
+          # sample it to see where.
+          QT_QPA_PLATFORM=offscreen "build/Mic Analyzer.app/Contents/MacOS/Mic Analyzer" --device system \
+            --grab "$PWD/smoke-system.png" --after 3000 > smoke-system.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 25); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then
+            echo "::warning::System audio run still going after 25 s. Sampling."
+            sample $PID 3 -file sample-system.txt >/dev/null 2>&1 || true
+            kill -9 $PID || true
+            # Main thread's call graph, trimmed
+            awk '/Call graph:/{f=1} f' sample-system.txt | sed -n '1,90p' | cut -c1-170
+          fi
+          echo "----- app output -----"; grep -vE 'qt.core.plugin|^$' smoke-system.log | tail -15
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -96,6 +106,8 @@ jobs:
           path: |
             smoke.png
             smoke-system.png
+            smoke-system.log
+            sample-system.txt
             smoke.log
             sample.txt
           if-no-files-found: ignore
