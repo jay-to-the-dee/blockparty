@@ -25,6 +25,9 @@
 #include "analyzers/analyzercontainer.h"
 #include "levelmeter.h"
 #include "micengine.h"
+#ifdef Q_OS_MACOS
+#include "macsystemaudio.h"
+#endif
 
 namespace {
 const char* kInput = "input/device";
@@ -41,8 +44,10 @@ const QByteArray kSystemId = "__system_audio__";
 const QString kSystemSourceName = "System audio (Mic Analyzer)";
 
 bool systemAudioAvailable() {
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX)
   return !QStandardPaths::findExecutable("pw-loopback").isEmpty();
+#elif defined(Q_OS_MACOS)
+  return MacSystemAudio::isSupported();  // macOS 14.2+
 #else
   return false;
 #endif
@@ -202,7 +207,12 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   populateInputs();
 }
 
-MainWindow::~MainWindow() { stopSystemAudio(); }
+MainWindow::~MainWindow() {
+  stopSystemAudio();
+#ifdef Q_OS_MACOS
+  delete mac_audio_;
+#endif
+}
 
 void MainWindow::start(const QString& device_hint) {
   QByteArray id = QSettings().value(kInput).toByteArray();
@@ -258,7 +268,8 @@ void MainWindow::populateInputs() {
     input_->addItem(name, d.id());
   }
   const int i = input_->findData(
-      current.description() == kSystemSourceName ? kSystemId : current.id());
+      (engine_->isExternal() || current.description() == kSystemSourceName) ? kSystemId
+                                                                            : current.id());
   if (i >= 0) input_->setCurrentIndex(i);
   if (input_->count() == 0) input_->addItem(tr("No inputs found"));
   if (i < 0) input_->setCurrentIndex(-1);
@@ -284,6 +295,17 @@ void MainWindow::openId(const QByteArray& id) {
 }
 
 void MainWindow::startSystemAudio() {
+#ifdef Q_OS_MACOS
+  if (!mac_audio_) mac_audio_ = new MacSystemAudio;
+  QString err;
+  if (mac_audio_->start(engine_, &err))
+    setStatus(tr("System audio · if nothing moves, allow Mic Analyzer in Privacy & Security → "
+                 "Screen & System Audio Recording"));
+  else
+    setStatus(err);
+  populateInputs();
+  return;
+#endif
   auto openWhenListed = [this](int tries_left, auto&& self) -> void {
     for (const QAudioDevice& d : engine_->inputs()) {
       if (d.description() == kSystemSourceName) {
@@ -320,6 +342,12 @@ void MainWindow::startSystemAudio() {
 }
 
 void MainWindow::stopSystemAudio() {
+#ifdef Q_OS_MACOS
+  if (mac_audio_ && mac_audio_->running()) {
+    mac_audio_->stop();
+    engine_->close();
+  }
+#endif
   if (!loopback_) return;
   QProcess* p = loopback_;
   loopback_ = nullptr;

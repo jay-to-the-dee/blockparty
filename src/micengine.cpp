@@ -19,7 +19,7 @@ MicEngine::~MicEngine() { close(); }
 
 Engine::State MicEngine::state() const {
   // Anything but Playing makes the analyzers run their demo animation.
-  return source_ ? Engine::Playing : Engine::Empty;
+  return (source_ || external_) ? Engine::Playing : Engine::Empty;
 }
 
 const Engine::Scope& MicEngine::scope(int /*chunk_length*/) {
@@ -27,6 +27,7 @@ const Engine::Scope& MicEngine::scope(int /*chunk_length*/) {
 
   // Copy the newest kScopeSize/2 frames, oldest first. Until enough audio
   // has arrived the start of the window is silence.
+  std::lock_guard<std::mutex> lock(mutex_);
   const int frames = kScopeSize / 2;
   for (int i = 0; i < frames; ++i) {
     const qint64 f = written_ - frames + i;
@@ -43,6 +44,13 @@ const Engine::Scope& MicEngine::scope(int /*chunk_length*/) {
 
 QList<QAudioDevice> MicEngine::inputs() const {
   return QMediaDevices::audioInputs();
+}
+
+void MicEngine::resetRing() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  std::fill(ring_.begin(), ring_.end(), 0);
+  written_ = 0;
+  peak_[0] = peak_[1] = 0.0f;
 }
 
 bool MicEngine::open(const QByteArray& id) {
@@ -77,8 +85,7 @@ bool MicEngine::open(const QByteArray& id) {
   device_ = dev;
   format_ = fmt;
   pending_.clear();
-  std::fill(ring_.begin(), ring_.end(), 0);
-  written_ = 0;
+  resetRing();
 
   source_ = new QAudioSource(dev, fmt, this);
   // About 20 ms of buffering keeps the display tight to the sound.
@@ -111,6 +118,21 @@ bool MicEngine::open(const QByteArray& id) {
   return true;
 }
 
+void MicEngine::beginExternal(const QString& description, int sample_rate) {
+  close();
+  QAudioFormat fmt;
+  fmt.setSampleRate(sample_rate);
+  fmt.setChannelCount(2);
+  fmt.setSampleFormat(QAudioFormat::Float);
+  format_ = fmt;
+  device_ = QAudioDevice();
+  resetRing();
+  external_ = true;
+  qInfo().noquote() << "Capturing from" << description << "|" << sample_rate
+                    << "Hz, 2 ch, float (external)";
+  emit started(description);
+}
+
 void MicEngine::close() {
   if (source_) {
     source_->disconnect(this);
@@ -119,6 +141,7 @@ void MicEngine::close() {
   }
   source_ = nullptr;
   io_ = nullptr;
+  external_ = false;
 }
 
 void MicEngine::setGainDb(double db) {
@@ -127,10 +150,11 @@ void MicEngine::setGainDb(double db) {
 }
 
 bool MicEngine::takePeaks(float* left, float* right) {
+  std::lock_guard<std::mutex> lock(mutex_);
   *left = peak_[0];
   *right = peak_[1];
   peak_[0] = peak_[1] = 0.0f;
-  return source_ != nullptr;
+  return source_ != nullptr || external_;
 }
 
 void MicEngine::onReadyRead() {
@@ -145,6 +169,24 @@ void MicEngine::onReadyRead() {
   }
 }
 
+inline void MicEngine::writeFrame(float l, float r) {
+  const float g = gain_.load(std::memory_order_relaxed);
+  const float gl = std::clamp(l * g, -1.0f, 1.0f);
+  const float gr = std::clamp(r * g, -1.0f, 1.0f);
+  peak_[0] = std::max(peak_[0], std::fabs(gl));
+  peak_[1] = std::max(peak_[1], std::fabs(gr));
+
+  const qint64 slot = (written_ % kRingFrames) * 2;
+  ring_[slot] = static_cast<int16_t>(std::lround(gl * 32767.0f));
+  ring_[slot + 1] = static_cast<int16_t>(std::lround(gr * 32767.0f));
+  ++written_;
+}
+
+void MicEngine::pushStereo(const float* lr, qint64 frames) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (qint64 i = 0; i < frames; ++i) writeFrame(lr[2 * i], lr[2 * i + 1]);
+}
+
 void MicEngine::push(const char* data, qint64 bytes) {
   const int bpf = format_.bytesPerFrame();
   const int bps = format_.bytesPerSample();
@@ -152,24 +194,16 @@ void MicEngine::push(const char* data, qint64 bytes) {
   if (bpf <= 0 || channels <= 0) return;
 
   const qint64 frames = bytes / bpf;
-  float peak_l = peak_[0], peak_r = peak_[1];
-  for (qint64 i = 0; i < frames; ++i) {
-    const char* frame = data + i * bpf;
-    // normalizedSampleValue() maps every sample format to [-1, 1].
-    const float l = format_.normalizedSampleValue(frame);
-    const float r = channels > 1 ? format_.normalizedSampleValue(frame + bps) : l;
-    const float gl = std::clamp(l * gain_, -1.0f, 1.0f);
-    const float gr = std::clamp(r * gain_, -1.0f, 1.0f);
-    peak_l = std::max(peak_l, std::fabs(gl));
-    peak_r = std::max(peak_r, std::fabs(gr));
-
-    const qint64 slot = (written_ % kRingFrames) * 2;
-    ring_[slot] = static_cast<int16_t>(std::lround(gl * 32767.0f));
-    ring_[slot + 1] = static_cast<int16_t>(std::lround(gr * 32767.0f));
-    ++written_;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (qint64 i = 0; i < frames; ++i) {
+      const char* frame = data + i * bpf;
+      // normalizedSampleValue() maps every sample format to [-1, 1].
+      const float l = format_.normalizedSampleValue(frame);
+      const float r = channels > 1 ? format_.normalizedSampleValue(frame + bps) : l;
+      writeFrame(l, r);
+    }
   }
-  peak_[0] = peak_l;
-  peak_[1] = peak_r;
 
   // Keep any partial frame for next time.
   const qint64 used = frames * bpf;

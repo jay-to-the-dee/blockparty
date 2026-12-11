@@ -40,6 +40,7 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           plutil -p "$APP/Contents/Info.plist" | grep NSMicrophoneUsageDescription
+          plutil -p "$APP/Contents/Info.plist" | grep NSAudioCaptureUsageDescription
           lipo -info "$APP/Contents/MacOS/Mic Analyzer"
           ls "$APP/Contents/PlugIns/multimedia"
           QT_QPA_PLATFORM=offscreen perl -e 'alarm 60; exec @ARGV' "$APP/Contents/MacOS/Mic Analyzer" --list-devices || true
@@ -79,12 +80,22 @@ jobs:
           echo "----- app output -----"; tail -60 smoke.log
           test -f smoke.png
 
+      - name: Smoke test (system audio input)
+        continue-on-error: true
+        run: |
+          # The runner can't grant the system-audio permission, so this only
+          # checks that the tap and aggregate device start without crashing.
+          QT_QPA_PLATFORM=offscreen perl -e 'alarm 60; exec @ARGV' \
+            "build/Mic Analyzer.app/Contents/MacOS/Mic Analyzer" --device system \
+            --grab "$PWD/smoke-system.png" --after 3000 2>&1 | grep -vE 'qt.core.plugin|^$' | tail -15
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: smoke-test
           path: |
             smoke.png
+            smoke-system.png
             smoke.log
             sample.txt
           if-no-files-found: ignore

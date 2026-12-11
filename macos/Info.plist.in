@@ -14,6 +14,8 @@
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>Mic Analyzer can show a live spectrum of everything your Mac is playing. Audio is never recorded or sent anywhere.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Mic Analyzer shows a live spectrum of the sound from your microphone or other audio input. Audio is never recorded or sent anywhere.</string>
 </dict>

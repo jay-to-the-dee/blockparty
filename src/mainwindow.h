@@ -5,6 +5,7 @@
 
 class AnalyzerContainer;
 class LevelMeter;
+class MacSystemAudio;
 class MicEngine;
 class QComboBox;
 class QLabel;
@@ -52,5 +53,6 @@ class MainWindow : public QMainWindow {
   QLabel* status_;
   QTimer* level_timer_;
   bool populating_ = false;
-  QProcess* loopback_ = nullptr;  // Linux: PipeWire loopback for system audio
+  QProcess* loopback_ = nullptr;       // Linux: PipeWire loopback for system audio
+  MacSystemAudio* mac_audio_ = nullptr;  // macOS: Core Audio process tap
 };

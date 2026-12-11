@@ -34,7 +34,8 @@ Click **Start microphone** and allow access.
 - **Linux (PipeWire):** run `tools/linux-system-audio.sh` and pick **System
   audio** in the Input list. (The Qt app does this itself.) (Chrome hides PipeWire's "Monitor of …" inputs;
   the script turns the output monitor into an ordinary input.)
-- **Mac:** *Tab / system audio…* captures a Chrome tab reliably; whole-system
+- **Mac:** the Qt app's *System audio* input does this itself (macOS 14.2+).
+  In the web version, *Tab / system audio…* captures a Chrome tab reliably; whole-system
   audio depends on the Chrome and macOS versions. For everything, install the
   free [BlackHole](https://existential.audio/blackhole/) driver, make a
   Multi-Output Device (speakers + BlackHole) in Audio MIDI Setup, and pick
@@ -59,7 +60,7 @@ Dash, the framerate and psychedelic colours. Double-click toggles full screen.
 
 | Control | |
 |---|---|
-| Input | any audio input; on Linux also **System audio (what's playing)**, which runs a PipeWire `pw-loopback` for you |
+| Input | any audio input, plus **System audio (what's playing)**: on Linux it runs a PipeWire `pw-loopback` for you, on macOS 14.2+ it uses a Core Audio process tap |
 | Gain | −12 to +36 dB (default 0 dB) |
 | Level meter | stereo peak meter after gain, −60 to 0 dB: blue, amber from −9 dB, red from −3 dB, a 1.5 s peak hold and a clip light; hover for the dB figures |
 | Colours | Classic (Qt Fusion, as in Clementine) or Dark |
@@ -89,8 +90,11 @@ it started, until `xattr -cr` removed the leftover quarantine and provenance
 flags.) macOS then asks for microphone access. A new build needs the same
 step and may ask for the microphone again.
 
-For system audio on the Mac, use BlackHole as described above; it appears as
-an ordinary input.
+**System audio (what's playing)** is in the Input list on macOS 14.2 or later.
+It taps every app's output with Core Audio (no BlackHole needed). The first
+time, macOS asks to allow system audio recording. If the meter stays empty,
+turn Mic Analyzer on under *Privacy & Security → Screen & System Audio
+Recording* (in its *System Audio Recording Only* section).
 
 ### Linux
 

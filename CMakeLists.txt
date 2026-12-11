@@ -39,6 +39,11 @@ target_compile_definitions(mic-analyzer PRIVATE APP_VERSION="${PROJECT_VERSION}"
 target_link_libraries(mic-analyzer PRIVATE Qt6::Widgets Qt6::Multimedia)
 
 if(APPLE)
+  # System audio via Core Audio process taps (used on macOS 14.2+).
+  enable_language(OBJCXX)
+  target_sources(mic-analyzer PRIVATE src/macsystemaudio.mm src/macsystemaudio.h)
+  set_source_files_properties(src/macsystemaudio.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_link_libraries(mic-analyzer PRIVATE "-framework CoreAudio" "-framework Foundation")
   set_target_properties(mic-analyzer PROPERTIES
     OUTPUT_NAME "Mic Analyzer"
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/macos/Info.plist.in"
