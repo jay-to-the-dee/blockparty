@@ -15,6 +15,7 @@ class QLabel;
 class QProcess;
 class QSlider;
 class QTimer;
+class ZoomView;
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
@@ -48,6 +49,7 @@ class MainWindow : public QMainWindow {
 
   MicEngine* engine_;
   AnalyzerContainer* analyzer_;
+  ZoomView* zoom_;
   QWidget* bar_;
   QComboBox* input_;
   QSlider* gain_;

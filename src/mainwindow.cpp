@@ -30,6 +30,7 @@
 
 #include "analyzers/analyzercontainer.h"
 #include "levelmeter.h"
+#include "zoomview.h"
 #include "micengine.h"
 #ifdef Q_OS_MACOS
 #include "macsystemaudio.h"
@@ -100,8 +101,10 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
 
   // Clementine's own widget: the right-click (or single-click) menu picks the
   // analyzer, framerate and psychedelic colours, and remembers them.
-  analyzer_ = new AnalyzerContainer(central);
+  analyzer_ = new AnalyzerContainer(nullptr);
   analyzer_->SetEngine(engine_);
+  // "Size" magnifies the analyzer's blocks (1x, 2x, 3x) on the spot.
+  zoom_ = new ZoomView(analyzer_, central);
   // Keeps the window above others, e.g. beside Spotify while you use it.
   on_top_ = new QAction(tr("Always on Top"), this);
   on_top_->setCheckable(true);
@@ -151,7 +154,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   }
   view->addAction(about);  // AboutRole: Qt moves it into the application menu
 #endif
-  v->addWidget(analyzer_, 1);
+  v->addWidget(zoom_, 1);
 
   bar_ = new QWidget(central);
   QHBoxLayout* h = new QHBoxLayout(bar_);
@@ -189,7 +192,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   scale_->addItem(tr("1× (Clementine)"), 1);
   scale_->addItem(tr("2×"), 2);
   scale_->addItem(tr("3×"), 3);
-  scale_->setToolTip(tr("Scales the whole window; applies after a restart"));
+  scale_->setToolTip(tr("Block size: magnifies the analyzer's blocks"));
   h->addWidget(new QLabel(tr("Size"), bar_));
   h->addWidget(scale_);
 
@@ -221,6 +224,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   gain_label_->setText(QString("%1%2 dB").arg(gain_->value() > 0 ? "+" : "").arg(gain_->value()));
   theme_->setCurrentIndex(qMax(0, theme_->findData(s.value(kTheme, "classic"))));
   scale_->setCurrentIndex(qMax(0, scale_->findData(s.value(kScale, 1).toInt())));
+  zoom_->setZoom(scale_->currentData().toInt());
   bar_->setVisible(!s.value(kBarHidden, false).toBool());
   hide_bar_->setChecked(!bar_->isVisible());
   on_top_->setChecked(s.value(kOnTop, false).toBool());  // before the first show
@@ -238,7 +242,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   });
   connect(scale_, &QComboBox::currentIndexChanged, this, [this] {
     QSettings().setValue(kScale, scale_->currentData().toInt());
-    setStatus(tr("Size applies after a restart"));
+    zoom_->setZoom(scale_->currentData().toInt());
   });
   connect(input_, &QComboBox::activated, this, &MainWindow::openSelected);
   connect(engine_, &MicEngine::inputsChanged, this, &MainWindow::populateInputs);

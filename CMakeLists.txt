@@ -25,6 +25,7 @@ qt_add_executable(mic-analyzer MACOSX_BUNDLE
   src/micengine.cpp  src/micengine.h
   src/levelmeter.cpp src/levelmeter.h
   src/touchbaranalyzer.cpp src/touchbaranalyzer.h
+  src/zoomview.cpp src/zoomview.h
   ${ANALYZERS}
 )
 

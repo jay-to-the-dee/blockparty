@@ -15,17 +15,7 @@
 #include "micengine.h"
 
 int main(int argc, char* argv[]) {
-  // The "Size" setting scales the whole UI, and with it the analyzer's blocks
-  // (which Clementine lays out in device pixels). It must be set before the
-  // application object exists.
-  {
-    QSettings::setDefaultFormat(QSettings::NativeFormat);
-    QSettings early(QSettings::NativeFormat, QSettings::UserScope,
-                    "MicAnalyzer", "Mic Analyzer");
-    const int scale = early.value("window/blockScale", 1).toInt();
-    if (scale > 1 && qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR"))
-      qputenv("QT_SCALE_FACTOR", QByteArray::number(scale));
-  }
+  QSettings::setDefaultFormat(QSettings::NativeFormat);
 
   QApplication app(argc, argv);
   QApplication::setOrganizationName("MicAnalyzer");

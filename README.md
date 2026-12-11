@@ -64,7 +64,7 @@ Dash, the framerate and psychedelic colours. Double-click toggles full screen.
 | Gain | −12 to +36 dB (default 0 dB) |
 | Level meter | stereo peak meter after gain, −60 to 0 dB: blue, amber from −9 dB, red from −3 dB, a 1.5 s peak hold and a clip light; hover for the dB figures |
 | Colours | Classic (Qt Fusion, as in Clementine) or Dark |
-| Size | 1×, 2× or 3× blocks (scales the whole window; applies on restart) |
+| Size | 1×, 2× or 3× blocks, at once: magnifies only the analyzer, crisply (the window and controls stay as they are) |
 | On top | keeps the window above other apps, e.g. beside Spotify while you use it; also T, the right-click menu and the Mac *View* menu; remembered |
 | Keys | Space pause · T always on top · F full screen · H hide the control bar · Esc leave full screen |
 
