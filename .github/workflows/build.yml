@@ -57,10 +57,11 @@ jobs:
           done
           test -f MicAnalyzer-macOS.dmg
 
-      - uses: actions/upload-artifact@v4
+      # Uploaded as the .dmg itself, not zipped (one file, archive: false).
+      - uses: actions/upload-artifact@v7
         with:
-          name: MicAnalyzer-macOS
           path: MicAnalyzer-macOS.dmg
+          archive: false
 
       - name: Smoke test (real GUI launch)
         continue-on-error: true

@@ -98,7 +98,7 @@ Test options: `--list-devices`, `--device <text>` (or `--device system`),
 
 GitHub Actions builds a universal (Apple Silicon + Intel) `.dmg` on every
 push: open the latest run under **Actions → build** and download
-**MicAnalyzer-macOS**. Tagging `v*` also attaches it to a release. Needs macOS
+**MicAnalyzer-macOS.dmg** (the disk image itself, not zipped). Tagging `v*` also attaches it to a release. Needs macOS
 12 or later.
 
 The app is signed ad hoc, not notarized, so after copying it to Applications
