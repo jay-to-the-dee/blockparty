@@ -24,6 +24,7 @@ qt_add_executable(mic-analyzer MACOSX_BUNDLE
   src/mainwindow.cpp src/mainwindow.h
   src/micengine.cpp  src/micengine.h
   src/levelmeter.cpp src/levelmeter.h
+  src/touchbaranalyzer.cpp src/touchbaranalyzer.h
   ${ANALYZERS}
 )
 
@@ -48,9 +49,13 @@ target_link_libraries(mic-analyzer PRIVATE Qt6::Widgets Qt6::Multimedia)
 if(APPLE)
   # System audio via Core Audio process taps (used on macOS 14.2+).
   enable_language(OBJCXX)
-  target_sources(mic-analyzer PRIVATE src/macsystemaudio.mm src/macsystemaudio.h)
-  set_source_files_properties(src/macsystemaudio.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-  target_link_libraries(mic-analyzer PRIVATE "-framework CoreAudio" "-framework Foundation")
+  # The Touch Bar mirror (mactouchbar.mm).
+  target_sources(mic-analyzer PRIVATE src/macsystemaudio.mm src/macsystemaudio.h
+                                      src/mactouchbar.mm src/mactouchbar.h)
+  set_source_files_properties(src/macsystemaudio.mm src/mactouchbar.mm
+                              PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_link_libraries(mic-analyzer PRIVATE "-framework CoreAudio" "-framework Foundation"
+                                             "-framework AppKit" "-framework QuartzCore")
   # The app icon: iconutil turns the iconset (drawn by tools/make-icon.py)
   # into an .icns inside the bundle's Resources.
   set(ICNS "${CMAKE_BINARY_DIR}/MicAnalyzer.icns")

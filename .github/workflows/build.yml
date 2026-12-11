@@ -71,7 +71,8 @@ jobs:
             perl -e 'alarm 120; exec @ARGV' arch -$a "$APP/Contents/MacOS/Mic Analyzer" --version
           done
           QT_DEBUG_PLUGINS=1 QT_LOGGING_RULES="qt.multimedia*=true;qt.permissions*=true;qt.qpa.*=true" \
-            "$APP/Contents/MacOS/Mic Analyzer" --grab "$PWD/smoke.png" --after 4000 > smoke.log 2>&1 &
+            "$APP/Contents/MacOS/Mic Analyzer" --grab "$PWD/smoke.png" --after 4000 \
+              --grab-touchbar "$PWD/smoke-touchbar.png" > smoke.log 2>&1 &
           PID=$!
           for i in $(seq 1 40); do kill -0 $PID 2>/dev/null || break; sleep 1; done
           if kill -0 $PID 2>/dev/null; then
@@ -84,6 +85,7 @@ jobs:
           fi
           echo "----- app output -----"; tail -60 smoke.log
           test -f smoke.png
+          test -f smoke-touchbar.png
 
       - name: Smoke test (system audio input)
         continue-on-error: true
@@ -110,6 +112,7 @@ jobs:
           name: smoke-test
           path: |
             smoke.png
+            smoke-touchbar.png
             smoke-system.png
             smoke-system.log
             sample-system.txt

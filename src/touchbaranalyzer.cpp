@@ -1,0 +1,108 @@
+// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+#include "touchbaranalyzer.h"
+
+#include <QPainter>
+#include <QSettings>
+#include <QWidget>
+
+#include "analyzers/analyzercontainer.h"
+#include "analyzers/baranalyzer.h"
+#include "analyzers/blockanalyzer.h"
+#include "analyzers/boomanalyzer.h"
+#include "analyzers/rainbowanalyzer.h"
+#include "analyzers/sonogram.h"
+#include "analyzers/turbine.h"
+
+namespace {
+
+// Clementine's analyzers only start a new frame on their own timer, which
+// runs while they are on screen. This copy is never shown, so it is stepped
+// by hand instead, one frame per image.
+template <class T>
+class Driven : public T {
+ public:
+  explicit Driven(QWidget* parent) : T(parent) {}
+  void nextFrame() { this->new_frame_ = true; }
+};
+
+template <class T>
+Analyzer::Base* make(const QString& type, QWidget* host, std::function<void()>* next) {
+  if (type != QLatin1String(T::staticMetaObject.className())) return nullptr;
+  auto* a = new Driven<T>(host);
+  *next = [a] { a->nextFrame(); };
+  return a;
+}
+
+}  // namespace
+
+TouchBarAnalyzer::TouchBarAnalyzer(EngineBase* engine, QObject* parent)
+    : QObject(parent), engine_(engine), host_(new QWidget) {
+  // The Touch Bar is black, so the blocks go on black rather than on
+  // Clementine's light grey.
+  QPalette p = host_->palette();
+  p.setColor(QPalette::Window, Qt::black);
+  p.setColor(QPalette::Base, Qt::black);
+  p.setColor(QPalette::WindowText, QColor(0xe6, 0xe6, 0xe6));
+  p.setColor(QPalette::Highlight, QColor(0x30, 0x8c, 0xc6));
+  host_->setPalette(p);
+  host_->setAttribute(Qt::WA_DontShowOnScreen);
+  sync();
+}
+
+TouchBarAnalyzer::~TouchBarAnalyzer() = default;
+
+void TouchBarAnalyzer::sync() {
+  QSettings s;
+  s.beginGroup(AnalyzerContainer::kSettingsGroup);
+  const QString type = s.value("type", "BlockAnalyzer").toString();
+  const bool psychedelic = s.value("psychedelic", false).toBool();
+  const int fps = qMax(1, s.value(AnalyzerContainer::kSettingsFramerate, 25).toInt());
+
+  if (type != type_) {
+    type_ = type;
+    delete analyzer_;
+    analyzer_ = nullptr;
+    next_frame_ = nullptr;
+    QWidget* h = host_.get();
+    std::function<void()>* n = &next_frame_;
+    for (auto* a : {make<BlockAnalyzer>(type, h, n), make<BarAnalyzer>(type, h, n),
+                    make<BoomAnalyzer>(type, h, n), make<Sonogram>(type, h, n),
+                    make<TurbineAnalyzer>(type, h, n),
+                    make<Rainbow::NyanCatAnalyzer>(type, h, n),
+                    make<Rainbow::RainbowDashAnalyzer>(type, h, n)}) {
+      if (a) analyzer_ = a;
+    }
+    if (analyzer_) {
+      analyzer_->set_engine(engine_);
+      psychedelic_ = !psychedelic;  // apply below
+      framerate_ = 0;
+    }
+  }
+  if (!analyzer_) return;
+  if (psychedelic != psychedelic_) {
+    psychedelic_ = psychedelic;
+    analyzer_->psychedelicModeChanged(psychedelic);
+  }
+  if (fps != framerate_) {
+    framerate_ = fps;
+    analyzer_->changeTimeout(1000 / fps);
+    analyzer_->framerateChanged();
+  }
+}
+
+QImage TouchBarAnalyzer::frame(const QSize& size, qreal scale) {
+  QImage img(size * scale, QImage::Format_ARGB32_Premultiplied);
+  img.setDevicePixelRatio(scale);
+  img.fill(Qt::black);
+  if (!analyzer_ || size.isEmpty()) return img;
+
+  if (host_->size() != size) {
+    host_->resize(size);
+    analyzer_->setGeometry(QRect(QPoint(), size));
+  }
+  // Centre it if the analyzer's maximum width is narrower than the bar.
+  const QSize a = analyzer_->size();
+  next_frame_();
+  analyzer_->render(&img, QPoint((size.width() - a.width()) / 2, (size.height() - a.height()) / 2));
+  return img;
+}

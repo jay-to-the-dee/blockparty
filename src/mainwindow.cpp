@@ -33,6 +33,8 @@
 #include "micengine.h"
 #ifdef Q_OS_MACOS
 #include "macsystemaudio.h"
+#include "mactouchbar.h"
+#include "touchbaranalyzer.h"
 #endif
 
 namespace {
@@ -43,6 +45,7 @@ const char* kScale = "window/blockScale";
 const char* kGeometry = "window/geometry";
 const char* kBarHidden = "window/barHidden";
 const char* kOnTop = "window/onTop";
+const char* kTouchBar = "window/touchBar";
 
 // Linux: Qt (like Chrome) leaves PipeWire's "Monitor of ..." sources out of
 // its input list, so "System audio" runs a pw-loopback that turns the
@@ -131,6 +134,21 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   view->addAction(hide_bar_);
   view->addSeparator();
   view->addAction(pause_);
+  if (MacTouchBar::isAvailable()) {
+    // The analyzer on a MacBook Pro's Touch Bar, and a Control Strip button
+    // that shows it over other apps.
+    touch_bar_ = new MacTouchBar(new TouchBarAnalyzer(engine_, this), this, this);
+    QAction* tb = new QAction(tr("Analyzer on Touch Bar"), this);
+    tb->setCheckable(true);
+    tb->setChecked(s.value(kTouchBar, true).toBool());
+    connect(tb, &QAction::toggled, this, [this](bool on) {
+      QSettings().setValue(kTouchBar, on);
+      touch_bar_->setEnabled(on);
+    });
+    touch_bar_->setEnabled(tb->isChecked());
+    view->addSeparator();
+    view->addAction(tb);
+  }
   view->addAction(about);  // AboutRole: Qt moves it into the application menu
 #endif
   v->addWidget(analyzer_, 1);
@@ -261,6 +279,7 @@ MainWindow::~MainWindow() {
   stopSystemAudio(true);
 #ifdef Q_OS_MACOS
   delete mac_audio_;
+  delete touch_bar_;  // takes the Control Strip button away while the window still exists
 #endif
 }
 

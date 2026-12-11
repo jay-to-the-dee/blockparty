@@ -1,0 +1,273 @@
+// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+//
+// The Touch Bar mirror. Each frame the TouchBarAnalyzer draws the analyzer
+// at the size of whichever Touch Bar view is on screen, and the image goes
+// straight into that view's layer.
+#include "mactouchbar.h"
+
+#import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
+#include <dlfcn.h>
+
+#include <QImage>
+#include <QTimer>
+#include <QWidget>
+
+#include "touchbaranalyzer.h"
+
+// Private API, as used by Pock, MTMR and touch-baer. Every call is checked
+// with respondsToSelector: or dlsym first.
+@interface NSTouchBarItem (MicAnalyzerPrivate)
++ (void)addSystemTrayItem:(NSTouchBarItem*)item;
++ (void)removeSystemTrayItem:(NSTouchBarItem*)item;
+@end
+
+@interface NSTouchBar (MicAnalyzerPrivate)
++ (void)presentSystemModalTouchBar:(NSTouchBar*)touchBar
+          systemTrayItemIdentifier:(NSTouchBarItemIdentifier)identifier;  // 10.14+
++ (void)presentSystemModalFunctionBar:(NSTouchBar*)touchBar
+             systemTrayItemIdentifier:(NSTouchBarItemIdentifier)identifier;  // older
++ (void)dismissSystemModalTouchBar:(NSTouchBar*)touchBar;
++ (void)dismissSystemModalFunctionBar:(NSTouchBar*)touchBar;
+@end
+
+namespace {
+NSTouchBarItemIdentifier const kAnalyzerItem = @"io.github.jay-to-the-dee.micanalyzer.analyzer";
+NSTouchBarItemIdentifier const kStripItem = @"io.github.jay-to-the-dee.micanalyzer.strip";
+
+using SetPresenceFn = void (*)(NSTouchBarItemIdentifier, BOOL);
+using ShowsCloseBoxFn = void (*)(BOOL);
+
+struct Dfr {
+  SetPresenceFn set_presence = nullptr;
+  ShowsCloseBoxFn shows_close_box = nullptr;
+  Dfr() {
+    void* h = dlopen("/System/Library/PrivateFrameworks/DFRFoundation.framework/DFRFoundation",
+                     RTLD_LAZY);
+    if (!h) return;
+    set_presence = reinterpret_cast<SetPresenceFn>(
+        dlsym(h, "DFRElementSetControlStripPresenceForIdentifier"));
+    shows_close_box =
+        reinterpret_cast<ShowsCloseBoxFn>(dlsym(h, "DFRSystemModalShowsCloseBoxWhenFrontMost"));
+  }
+};
+const Dfr& dfr() {
+  static Dfr d;
+  return d;
+}
+}  // namespace
+
+// Shows the frames it is given; as wide as the Touch Bar allows.
+@interface MAAnalyzerView : NSView
+@end
+
+@implementation MAAnalyzerView
+- (instancetype)initWithFrame:(NSRect)frame {
+  if ((self = [super initWithFrame:frame])) {
+    self.wantsLayer = YES;
+    self.layer.backgroundColor = NSColor.blackColor.CGColor;
+    self.layer.contentsGravity = kCAGravityResize;
+    self.layer.magnificationFilter = kCAFilterNearest;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.widthAnchor constraintLessThanOrEqualToConstant:1085].active = YES;
+    NSLayoutConstraint* wide = [self.widthAnchor constraintEqualToConstant:1085];
+    wide.priority = NSLayoutPriorityDefaultLow;
+    wide.active = YES;
+    [self setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                                   forOrientation:NSLayoutConstraintOrientationHorizontal];
+  }
+  return self;
+}
+- (BOOL)wantsUpdateLayer {
+  return YES;
+}
+- (BOOL)onScreen {
+  return self.window != nil && !self.hiddenOrHasHiddenAncestor && self.bounds.size.width > 8;
+}
+@end
+
+@interface MAAction : NSObject
+@property(nonatomic, copy) void (^block)(void);
+- (void)fire:(id)sender;
+@end
+
+@implementation MAAction
+- (void)fire:(id)sender {
+  if (self.block) self.block();
+}
+@end
+
+namespace {
+
+NSTouchBar* makeBar(MAAnalyzerView* __strong* view_out) {
+  MAAnalyzerView* view = [[MAAnalyzerView alloc] initWithFrame:NSMakeRect(0, 0, 1085, 30)];
+  NSCustomTouchBarItem* item = [[NSCustomTouchBarItem alloc] initWithIdentifier:kAnalyzerItem];
+  item.view = view;
+  NSTouchBar* bar = [[NSTouchBar alloc] init];
+  bar.templateItems = [NSSet setWithObject:item];
+  bar.defaultItemIdentifiers = @[ kAnalyzerItem ];
+  *view_out = view;
+  return bar;
+}
+
+// A small block analyzer for the Control Strip button.
+NSImage* stripImage() {
+  return [NSImage imageWithSize:NSMakeSize(19, 16)
+                        flipped:NO
+                 drawingHandler:^BOOL(NSRect) {
+                   const int heights[] = {3, 5, 4, 2, 3};
+                   NSColor* body = [NSColor colorWithSRGBRed:0x30 / 255.0
+                                                       green:0x8c / 255.0
+                                                        blue:0xc6 / 255.0
+                                                       alpha:1];
+                   NSColor* top = [NSColor colorWithSRGBRed:0x6c / 255.0
+                                                      green:0xc4 / 255.0
+                                                       blue:1
+                                                      alpha:1];
+                   for (int c = 0; c < 5; ++c) {
+                     for (int r = 0; r < heights[c]; ++r) {
+                       [(r == heights[c] - 1 ? top : body) setFill];
+                       NSRectFill(NSMakeRect(c * 4, 1 + r * 3, 3, 2));
+                     }
+                   }
+                   return YES;
+                 }];
+}
+
+}  // namespace
+
+struct MacTouchBar::Impl {
+  NSTouchBar* app_bar = nil;
+  MAAnalyzerView* app_view = nil;
+  NSTouchBar* modal_bar = nil;
+  MAAnalyzerView* modal_view = nil;
+  NSCustomTouchBarItem* strip_item = nil;
+  MAAction* strip_action = nil;
+  bool strip_added = false;
+};
+
+bool MacTouchBar::isAvailable() {
+  if (@available(macOS 10.12.2, *)) return NSClassFromString(@"NSTouchBar") != nil;
+  return false;
+}
+
+MacTouchBar::MacTouchBar(TouchBarAnalyzer* analyzer, QWidget* window, QObject* parent)
+    : QObject(parent),
+      d(new Impl),
+      analyzer_(analyzer),
+      window_(window),
+      frame_timer_(new QTimer(this)),
+      house_timer_(new QTimer(this)) {
+  connect(frame_timer_, &QTimer::timeout, this, &MacTouchBar::tick);
+  connect(house_timer_, &QTimer::timeout, this, &MacTouchBar::housekeeping);
+}
+
+MacTouchBar::~MacTouchBar() { setEnabled(false); }
+
+bool MacTouchBar::controlStripButton() const { return d->strip_added; }
+
+void MacTouchBar::setEnabled(bool on) {
+  if (on == enabled_ || !isAvailable()) return;
+  enabled_ = on;
+  if (on) {
+    MAAnalyzerView* v = nil;
+    d->app_bar = makeBar(&v);
+    d->app_view = v;
+    d->modal_bar = makeBar(&v);
+    d->modal_view = v;
+    NSApp.touchBar = d->app_bar;  // the end of the responder chain
+
+    // The Control Strip button for showing it over other apps.
+    const Dfr& f = dfr();
+    if (f.set_presence && [NSTouchBarItem respondsToSelector:@selector(addSystemTrayItem:)] &&
+        ([NSTouchBar respondsToSelector:@selector(presentSystemModalTouchBar:
+                                                     systemTrayItemIdentifier:)] ||
+         [NSTouchBar respondsToSelector:@selector(presentSystemModalFunctionBar:
+                                                     systemTrayItemIdentifier:)])) {
+      if (f.shows_close_box) f.shows_close_box(YES);
+      d->strip_action = [[MAAction alloc] init];
+      Impl* impl = d.get();
+      d->strip_action.block = ^{
+        NSTouchBar* bar = impl->modal_bar;
+        if (impl->modal_view.onScreen) {  // second tap: put the app's bar back
+          if ([NSTouchBar respondsToSelector:@selector(dismissSystemModalTouchBar:)])
+            [NSTouchBar dismissSystemModalTouchBar:bar];
+          else if ([NSTouchBar respondsToSelector:@selector(dismissSystemModalFunctionBar:)])
+            [NSTouchBar dismissSystemModalFunctionBar:bar];
+        } else if ([NSTouchBar respondsToSelector:@selector(presentSystemModalTouchBar:
+                                                               systemTrayItemIdentifier:)]) {
+          [NSTouchBar presentSystemModalTouchBar:bar systemTrayItemIdentifier:kStripItem];
+        } else {
+          [NSTouchBar presentSystemModalFunctionBar:bar systemTrayItemIdentifier:kStripItem];
+        }
+      };
+      d->strip_item = [[NSCustomTouchBarItem alloc] initWithIdentifier:kStripItem];
+      NSButton* b = [NSButton buttonWithImage:stripImage()
+                                       target:d->strip_action
+                                       action:@selector(fire:)];
+      d->strip_item.view = b;
+      [NSTouchBarItem addSystemTrayItem:d->strip_item];
+      f.set_presence(kStripItem, YES);
+      d->strip_added = true;
+    }
+    housekeeping();
+    house_timer_->start(1000);
+    frame_timer_->start(1000 / analyzer_->framerate());
+  } else {
+    frame_timer_->stop();
+    house_timer_->stop();
+    if (d->strip_added) {
+      if ([NSTouchBar respondsToSelector:@selector(dismissSystemModalTouchBar:)])
+        [NSTouchBar dismissSystemModalTouchBar:d->modal_bar];
+      else if ([NSTouchBar respondsToSelector:@selector(dismissSystemModalFunctionBar:)])
+        [NSTouchBar dismissSystemModalFunctionBar:d->modal_bar];
+      dfr().set_presence(kStripItem, NO);
+      if ([NSTouchBarItem respondsToSelector:@selector(removeSystemTrayItem:)])
+        [NSTouchBarItem removeSystemTrayItem:d->strip_item];
+      d->strip_added = false;
+    }
+    if (NSApp.touchBar == d->app_bar) NSApp.touchBar = nil;
+    if (window_->testAttribute(Qt::WA_WState_Created)) {
+      NSView* view = (__bridge NSView*)reinterpret_cast<void*>(window_->winId());
+      if (view.window.touchBar == d->app_bar) view.window.touchBar = nil;
+    }
+    d.reset(new Impl);
+  }
+}
+
+void MacTouchBar::housekeeping() {
+  // Follow the analyzer type, framerate and colours chosen in the window.
+  analyzer_->sync();
+  const int interval = 1000 / analyzer_->framerate();
+  if (frame_timer_->interval() != interval) frame_timer_->setInterval(interval);
+
+  // Qt can replace the window (e.g. when "on top" changes), so keep handing
+  // the Touch Bar to whichever NSWindow is current.
+  if (window_->isVisible()) {
+    NSView* view = (__bridge NSView*)reinterpret_cast<void*>(window_->winId());
+    NSWindow* w = view.window;
+    if (w && w.touchBar != d->app_bar) w.touchBar = d->app_bar;
+  }
+  if (NSApp.touchBar != d->app_bar) NSApp.touchBar = d->app_bar;
+}
+
+void MacTouchBar::tick() {
+  MAAnalyzerView* shown = nil;
+  for (MAAnalyzerView* v in @[ d->modal_view ?: [NSNull null], d->app_view ?: [NSNull null] ]) {
+    if ([v isKindOfClass:[MAAnalyzerView class]] && v.onScreen) {
+      shown = v;
+      break;
+    }
+  }
+  if (!shown) return;  // nothing on the Touch Bar: draw nothing
+
+  const NSSize s = shown.bounds.size;
+  const qreal scale = shown.window.backingScaleFactor > 0 ? shown.window.backingScaleFactor : 2;
+  const QImage img = analyzer_->frame(QSize(qRound(s.width), qRound(s.height)), scale);
+  CGImageRef cg = img.toCGImage();
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  shown.layer.contents = (__bridge id)cg;
+  [CATransaction commit];
+  CGImageRelease(cg);
+}

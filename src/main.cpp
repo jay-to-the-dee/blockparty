@@ -1,6 +1,7 @@
 // Mic Analyzer: Clementine's spectrum analyzers driven by a live input.
 // Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
 #include <QApplication>
+#include <memory>
 #include <QIcon>
 #include <QCommandLineParser>
 #include <QMediaDevices>
@@ -10,6 +11,7 @@
 #include <cstdio>
 
 #include "mainwindow.h"
+#include "touchbaranalyzer.h"
 #include "micengine.h"
 
 int main(int argc, char* argv[]) {
@@ -52,7 +54,8 @@ int main(int argc, char* argv[]) {
   QCommandLineOption grab("grab", "Save a screenshot of the window to <png> and quit (testing).", "png");
   QCommandLineOption after("after", "With --grab: wait <ms> first (default 3000).", "ms", "3000");
   QCommandLineOption size("size", "Window size WxH (testing).", "WxH");
-  cli.addOptions({list, device, format, gain, grab, after, size});
+  QCommandLineOption grab_tb("grab-touchbar", "With --grab: also save the Touch Bar image to <png> (testing).", "png");
+  cli.addOptions({list, device, format, gain, grab, after, size, grab_tb});
   cli.process(app);
 
   if (cli.isSet(list)) {
@@ -88,9 +91,22 @@ int main(int argc, char* argv[]) {
   w.show();
   w.start(cli.value(device));
 
+  // The Touch Bar copy, stepped as the Mac does, at the Touch Bar's size.
+  std::unique_ptr<TouchBarAnalyzer> tb;
+  QImage tb_frame;
+  if (cli.isSet(grab_tb)) {
+    tb = std::make_unique<TouchBarAnalyzer>(&engine);
+    QTimer* t = new QTimer(&w);
+    QObject::connect(t, &QTimer::timeout, [&] { tb_frame = tb->frame(QSize(1004, 30), 2); });
+    t->start(1000 / tb->framerate());
+  }
+
   if (cli.isSet(grab)) {
     const QString path = cli.value(grab);
-    QTimer::singleShot(cli.value(after).toInt(), &w, [&w, path] {
+    const QString tb_path = cli.value(grab_tb);
+    QTimer::singleShot(cli.value(after).toInt(), &w, [&w, path, tb_path, &tb_frame] {
+      if (!tb_path.isEmpty())
+        std::printf("%s %s\n", tb_frame.save(tb_path) ? "saved" : "FAILED to save", qPrintable(tb_path));
       const bool ok = w.grab().save(path);
       std::printf("%s %s\n", ok ? "saved" : "FAILED to save", qPrintable(path));
       QApplication::exit(ok ? 0 : 1);

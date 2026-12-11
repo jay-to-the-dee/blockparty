@@ -8,6 +8,7 @@ class LevelMeter;
 class QAction;
 class QCheckBox;
 class MacSystemAudio;
+class MacTouchBar;
 class MicEngine;
 class QComboBox;
 class QLabel;
@@ -63,4 +64,5 @@ class MainWindow : public QMainWindow {
   bool populating_ = false;
   QProcess* loopback_ = nullptr;       // Linux: PipeWire loopback for system audio
   MacSystemAudio* mac_audio_ = nullptr;  // macOS: Core Audio process tap
+  MacTouchBar* touch_bar_ = nullptr;     // macOS: the analyzer on the Touch Bar
 };

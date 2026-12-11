@@ -68,12 +68,31 @@ Dash, the framerate and psychedelic colours. Double-click toggles full screen.
 | On top | keeps the window above other apps, e.g. beside Spotify while you use it; also T, the right-click menu and the Mac *View* menu; remembered |
 | Keys | Space pause · T always on top · F full screen · H hide the control bar · Esc leave full screen |
 
+### Touch Bar (MacBook Pro)
+
+On a Mac with a Touch Bar, the analyzer you've chosen is mirrored on it as
+well, 10 rows of blocks on black:
+
+- **While Mic Analyzer is the active app**, its Touch Bar is the analyzer.
+  This uses the public NSTouchBar API, as
+  [touchbar_nyancat](https://github.com/avatsaev/touchbar_nyancat) does.
+- **While another app is in front** (Spotify, say), tap the little analyzer
+  button in the Control Strip to bring the analyzer up over that app's
+  Touch Bar; tap it again, or the ✕, to put the app's own controls back. This
+  needs private macOS calls (the ones Pock and MTMR use); if a macOS release
+  drops them, the button just doesn't appear.
+
+*View → Analyzer on Touch Bar* turns both off. `src/touchbaranalyzer.cpp`
+runs a second, never-shown copy of the analyzer and steps it one frame per
+image; `src/mactouchbar.mm` puts the images on the Touch Bar.
+
 With H to hide the bar and On top ticked, it's a small floating analyzer.
 On the Mac the same commands are in the *View* menu, and *Mic Analyzer →
 About* credits where the analyzers came from.
 
 Test options: `--list-devices`, `--device <text>` (or `--device system`),
-`--format s16|s32|f32|u8`, `--gain <dB>`, `--grab <png> --after <ms>`.
+`--format s16|s32|f32|u8`, `--gain <dB>`, `--grab <png> --after <ms>`
+(add `--grab-touchbar <png>` to save a Touch Bar frame too).
 
 ### Mac
 
