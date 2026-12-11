@@ -15,6 +15,7 @@
 #include "amarok/glanalyzer.h"
 #include "amarok/glanalyzer2.h"
 #include "amarok/glanalyzer3.h"
+#include "strawberry/waverubberanalyzer.h"
 
 namespace {
 
@@ -72,6 +73,7 @@ void TouchBarAnalyzer::sync() {
                     make<BoomAnalyzer>(type, h, n), make<Sonogram>(type, h, n),
                     make<TurbineAnalyzer>(type, h, n), make<GLAnalyzer>(type, h, n),
                     make<GLAnalyzer2>(type, h, n), make<GLAnalyzer3>(type, h, n),
+                    make<WaveRubberAnalyzer>(type, h, n),
                     make<Rainbow::NyanCatAnalyzer>(type, h, n),
                     make<Rainbow::RainbowDashAnalyzer>(type, h, n)}) {
       if (a) analyzer_ = a;

@@ -37,6 +37,7 @@ qt_add_executable(mic-analyzer MACOSX_BUNDLE
   src/zoomview.cpp src/zoomview.h
   ${ANALYZERS}
   ${AMAROK_GL}
+  src/strawberry/waverubberanalyzer.cpp src/strawberry/waverubberanalyzer.h
 )
 
 # The Rainbow analyzers load ":/nyancat.png" and ":/rainbowdash.png".
@@ -59,6 +60,7 @@ qt_add_resources(mic-analyzer "amarok_data"
   BASE data/amarok
   FILES data/amarok/dot.png data/amarok/wirl1.png data/amarok/wirl2.png
         data/amarok/wirl1-hd.png data/amarok/wirl2-hd.png
+        data/amarok/wirl1-redrawn.png data/amarok/wirl2-redrawn.png
         data/amarok/ball.png data/amarok/grid.png
 )
 

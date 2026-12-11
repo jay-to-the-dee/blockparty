@@ -14,6 +14,13 @@ class GLAnalyzer2 : public GLBase {
   Q_INVOKABLE explicit GLAnalyzer2(QWidget* parent);
   static const char* kName;
 
+  // Which swirl textures to draw (Mic Analyzer): "original" (Amarok's 128 px
+  // ones), "upscaled" (a 4x AI upscale of those) or "redrawn" (repainted at
+  // 1024 px by tools/make-swirls.py; the default). Kept in the settings and
+  // picked up by every Swirls analyzer on its next frame.
+  static QString textureSet();
+  static void setTextureSet(const QString& set);
+
  protected:
   void resized(const QSize& px) override;
   void frame(const Analyzer::Scope& s) override;
@@ -38,7 +45,10 @@ class GLAnalyzer2 : public GLBase {
     bool silence = true;
   } frame_;
 
+  void loadTextures();
+
   QImage w1_, w2_;
+  int loaded_generation_ = -1;
   QImage green_, red_, blue_, pause_;  // the dot texture in each colour
   float unitX = 0, unitY = 0;
 };

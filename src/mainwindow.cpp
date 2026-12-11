@@ -2,6 +2,7 @@
 #include "mainwindow.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -23,11 +24,13 @@
 #include <QStyleFactory>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <utility>
 
 #if QT_CONFIG(permissions)
 #include <QPermissions>
 #endif
 
+#include "amarok/glanalyzer2.h"
 #include "analyzers/analyzercontainer.h"
 #include "levelmeter.h"
 #include "zoomview.h"
@@ -137,6 +140,19 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   view->addAction(hide_bar_);
   view->addSeparator();
   view->addAction(pause_);
+  // Swirls (Amarok) textures, to compare the three versions.
+  QMenu* swirls = view->addMenu(tr("Swirls Textures"));
+  QActionGroup* swirl_group = new QActionGroup(swirls);
+  for (const auto& [set, label] : {std::pair{"redrawn", tr("Redrawn (1024 px)")},
+                                   std::pair{"upscaled", tr("Upscaled (512 px)")},
+                                   std::pair{"original", tr("Amarok Original (128 px)")}}) {
+    QAction* a = swirls->addAction(label);
+    a->setCheckable(true);
+    a->setChecked(GLAnalyzer2::textureSet() == set);
+    swirl_group->addAction(a);
+    const QString name = set;
+    connect(a, &QAction::triggered, this, [name] { GLAnalyzer2::setTextureSet(name); });
+  }
   if (MacTouchBar::isAvailable()) {
     // The analyzer on a MacBook Pro's Touch Bar, and a Control Strip button
     // that shows it over other apps.
@@ -500,6 +516,8 @@ void MainWindow::showAbout() {
          "used here unchanged.</p>"
          "<p>3D Bars, Swirls and Bouncing Balls are Amarok 1.4's OpenGL "
          "analyzers by Adam Pigg and Enrico Ros, ported to QPainter.</p>"
+         "<p>WaveRubber is from <b>Strawberry</b>, Clementine's Qt 6 fork, "
+         "by Gustavo L Conte.</p>"
          "<p>Licensed under the GNU GPL, version 3 or later.</p>")
           .arg(QApplication::applicationVersion()));
 }

@@ -91,11 +91,23 @@ Two additions that Amarok 1.4 didn't have:
   Let go and the usual slow tumble carries on from where you left it. A plain
   click still opens the menu and a double-click still goes full screen. (The
   Touch Bar copy keeps its own tumble.)
-- **HD swirl textures.** Swirls uses `data/amarok/wirl1-hd.png` and
-  `wirl2-hd.png`: Amarok's 128 px `wirl1.png`/`wirl2.png` upscaled 4× to
-  512 px with the `4x_foolhardy_Remacri` ESRGAN model (RGB through the model,
-  alpha with Lanczos), so they stay sharp on Retina screens. The originals are
-  kept alongside.
+- **Sharper swirls.** Swirls can draw three versions of its textures,
+  chosen under View → Swirls Textures (macOS) or with `swirls=` in the
+  `[Analyzer]` settings:
+  - **Redrawn** (the default): `wirl1-redrawn.png`/`wirl2-redrawn.png`,
+    repainted from scratch at 1024 px by `tools/make-swirls.py` the way the
+    originals look to have been made: streaks painted out from the middle,
+    then whirled into spiral arms. Only the palette and the alpha falloff come
+    from the originals.
+  - **Upscaled**: `wirl1-hd.png`/`wirl2-hd.png`, Amarok's 128 px textures
+    upscaled 4× to 512 px with the `4x_foolhardy_Remacri` ESRGAN model (RGB
+    through the model, alpha with Lanczos).
+  - **Amarok Original**: the 128 px textures as they were.
+
+Also from Strawberry (Clementine's Qt 6 fork): **WaveRubber (Strawberry)**,
+Gustavo L Conte's waveform analyzer (`src/strawberry/`), the raw waveform
+tinted by amplitude. Its drawing is unchanged; only the base-class names
+differ.
 
 | Control | |
 |---|---|
@@ -183,6 +195,7 @@ transform. **Clementine** grew out of Amarok 1.4 and carried them forward;
 its analyzer code is by David Sansome, John Maguire, Mark Furneaux, Krzysztof
 Sobiecki, Andrew Reading and other Clementine contributors. The three OpenGL
 analyzers are Amarok 1.4's, by Adam Pigg (3D Bars) and Enrico Ros (Swirls,
-Bouncing Balls), GPL-2.0-or-later. The app's About box says the same.
+Bouncing Balls), GPL-2.0-or-later. WaveRubber is Gustavo L Conte's, from
+**Strawberry**. The app's About box says the same.
 
 GPL-3.0-or-later, inherited from Clementine.

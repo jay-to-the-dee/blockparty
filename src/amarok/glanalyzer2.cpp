@@ -6,6 +6,7 @@
 // on elapsed time, so it is the same at any framerate.
 #include "glanalyzer2.h"
 
+#include <QSettings>
 #include <QTransform>
 #include <algorithm>
 
@@ -14,12 +15,34 @@ using GlPort::Rgba;
 
 const char* GLAnalyzer2::kName = QT_TRANSLATE_NOOP("AnalyzerContainer", "Swirls (Amarok)");
 
-// The swirl textures are 4x upscales (Remacri ESRGAN) of the 128 px originals;
-// a 960 px canvas shows their detail without costing much.
+namespace {
+const char* kTextureSetKey = "Analyzer/swirls";
+int generation = 0;  // bumped by setTextureSet()
+}  // namespace
+
+QString GLAnalyzer2::textureSet() {
+  const QString set = QSettings().value(kTextureSetKey, "redrawn").toString();
+  return set == "original" || set == "upscaled" ? set : QStringLiteral("redrawn");
+}
+
+void GLAnalyzer2::setTextureSet(const QString& set) {
+  QSettings().setValue(kTextureSetKey, set);
+  ++generation;
+}
+
+void GLAnalyzer2::loadTextures() {
+  const QString set = textureSet();
+  const QByteArray suffix = set == "original" ? "" : set == "upscaled" ? "-hd" : "-redrawn";
+  w1_ = GlPort::texture(QByteArray("wirl1" + suffix).constData());
+  w2_ = GlPort::texture(QByteArray("wirl2" + suffix).constData());
+  loaded_generation_ = generation;
+}
+
+// A 960 px canvas shows the high-resolution textures' detail without costing
+// much.
 GLAnalyzer2::GLAnalyzer2(QWidget* parent) : GLBase(parent, 960) {
   const QImage dot = GlPort::texture("dot");
-  w1_ = GlPort::texture("wirl1-hd");
-  w2_ = GlPort::texture("wirl2-hd");
+  loadTextures();
   green_ = GlPort::tinted(dot, {0.0f, 1.0f, 0.0f, 1.0f});
   red_ = GlPort::tinted(dot, {1.0f, 0.0f, 0.0f, 1.0f});
   blue_ = GlPort::tinted(dot, {0.0f, 0.4f, 1.0f, 1.0f});
@@ -44,6 +67,7 @@ void GLAnalyzer2::resized(const QSize& px) {
 void GLAnalyzer2::demo(QPainter& p) { analyze(p, Analyzer::Scope(), new_frame_); }
 
 void GLAnalyzer2::frame(const Analyzer::Scope& s) {
+  if (loaded_generation_ != generation) loadTextures();
   // --- analyze() ---
   const bool haveNoData = s.empty();
   // if we're going into pause mode, clear timers.

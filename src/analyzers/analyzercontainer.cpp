@@ -39,6 +39,8 @@
 #include "amarok/glanalyzer.h"
 #include "amarok/glanalyzer2.h"
 #include "amarok/glanalyzer3.h"
+// Mic Analyzer: Strawberry's WaveRubber.
+#include "strawberry/waverubberanalyzer.h"
 
 const char* AnalyzerContainer::kSettingsGroup = "Analyzer";
 const char* AnalyzerContainer::kSettingsFramerate = "framerate";
@@ -84,6 +86,7 @@ AnalyzerContainer::AnalyzerContainer(QWidget* parent)
   AddAnalyzerType<GLAnalyzer>();   // Mic Analyzer: from Amarok 1.4
   AddAnalyzerType<GLAnalyzer2>();  // Mic Analyzer: from Amarok 1.4
   AddAnalyzerType<GLAnalyzer3>();  // Mic Analyzer: from Amarok 1.4
+  AddAnalyzerType<WaveRubberAnalyzer>();  // Mic Analyzer: from Strawberry
   AddAnalyzerType<Rainbow::NyanCatAnalyzer>();
   AddAnalyzerType<Rainbow::RainbowDashAnalyzer>();
 
