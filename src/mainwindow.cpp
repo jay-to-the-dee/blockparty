@@ -35,6 +35,9 @@
 #include "themes.h"
 #include "zoomview.h"
 #include "micengine.h"
+#ifdef Q_OS_WIN
+#include "winsystemaudio.h"
+#endif
 #ifdef Q_OS_MACOS
 #include "macsystemaudio.h"
 #include "mactouchbar.h"
@@ -62,6 +65,8 @@ bool systemAudioAvailable() {
   return !QStandardPaths::findExecutable("pw-loopback").isEmpty();
 #elif defined(Q_OS_MACOS)
   return MacSystemAudio::isSupported();  // macOS 14.2+
+#elif defined(Q_OS_WIN)
+  return true;  // WASAPI loopback
 #else
   return false;
 #endif
@@ -306,6 +311,9 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
 
 MainWindow::~MainWindow() {
   stopSystemAudio(true);
+#ifdef Q_OS_WIN
+  delete win_audio_;
+#endif
 #ifdef Q_OS_MACOS
   delete mac_audio_;
   delete touch_bar_;  // takes the Control Strip button away while the window still exists
@@ -393,6 +401,16 @@ void MainWindow::openId(const QByteArray& id) {
 }
 
 void MainWindow::startSystemAudio() {
+#ifdef Q_OS_WIN
+  if (!win_audio_) win_audio_ = new WinSystemAudio;
+  QString err;
+  if (win_audio_->start(engine_, &err))
+    setStatus(tr("System audio · what's playing on the default output"));
+  else
+    setStatus(err);
+  populateInputs();
+  return;
+#endif
 #ifdef Q_OS_MACOS
   if (!mac_audio_) mac_audio_ = new MacSystemAudio;
   QString err;
@@ -447,6 +465,12 @@ void MainWindow::startSystemAudio() {
 
 void MainWindow::stopSystemAudio(bool quitting) {
   Q_UNUSED(quitting);  // only matters on macOS
+#ifdef Q_OS_WIN
+  if (win_audio_ && win_audio_->running()) {
+    win_audio_->stop();
+    engine_->close();
+  }
+#endif
 #ifdef Q_OS_MACOS
   if (mac_audio_ && mac_audio_->running()) {
     mac_audio_->stop(!quitting);

@@ -101,4 +101,18 @@ if(APPLE)
   )
 endif()
 
+if(WIN32)
+  # System audio via WASAPI loopback; a GUI app (no console window), with
+  # the icon and version information in its resources.
+  target_sources(blockparty PRIVATE src/winsystemaudio.cpp src/winsystemaudio.h)
+  target_link_libraries(blockparty PRIVATE ole32)
+  configure_file(windows/blockparty.rc.in "${CMAKE_BINARY_DIR}/blockparty.rc" @ONLY)
+  target_sources(blockparty PRIVATE "${CMAKE_BINARY_DIR}/blockparty.rc")
+  set_target_properties(blockparty PROPERTIES WIN32_EXECUTABLE TRUE OUTPUT_NAME "Blockparty")
+  target_compile_definitions(blockparty PRIVATE NOMINMAX _USE_MATH_DEFINES)
+  if(MSVC)
+    target_compile_options(blockparty PRIVATE /utf-8 /permissive-)
+  endif()
+endif()
+
 install(TARGETS blockparty BUNDLE DESTINATION . RUNTIME DESTINATION bin)

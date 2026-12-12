@@ -14,8 +14,6 @@ jobs:
   macos:
     name: macOS (universal .dmg)
     runs-on: macos-15
-    permissions:
-      contents: write  # to publish the .dmg on the Releases page
     steps:
       - uses: actions/checkout@v4
 
@@ -153,51 +151,150 @@ jobs:
             perf-*.log
           if-no-files-found: ignore
 
-      - name: Release notes
-        if: github.event_name == 'push'
-        run: |
-          cat > release-notes.md <<'NOTES'
-          Universal build for macOS 12 or later (Apple Silicon and Intel).
+  windows:
+    name: Windows (installer + .zip)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
 
-          Open the .dmg and drag **Blockparty** to Applications. It isn't notarized, so before the first launch run this in Terminal:
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: qtmultimedia
+          cache: true
+
+      - name: Build
+        run: |
+          cmake -B build -A x64
+          cmake --build build --config Release -j 4
+
+      - name: Bundle Qt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory deploy | Out-Null
+          Copy-Item build\Release\Blockparty.exe deploy\
+          windeployqt --release --no-translations --compiler-runtime deploy\Blockparty.exe
+          Copy-Item LICENSE deploy\LICENSE.txt
+          Get-ChildItem deploy -Recurse | Select-Object -ExpandProperty FullName
+
+      - name: Smoke test (real GUI launch)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process deploy\Blockparty.exe -ArgumentList '--grab', "$PWD\smoke-windows.png", '--after', '4000' -PassThru
+          if (-not $p.WaitForExit(40000)) { $p.Kill(); throw "App still running after 40 s" }
+          if (-not (Test-Path smoke-windows.png)) { throw "No screenshot" }
+          $p = Start-Process deploy\Blockparty.exe -ArgumentList '--device', 'system', '--grab', "$PWD\smoke-windows-system.png", '--after', '4000' -PassThru
+          if (-not $p.WaitForExit(40000)) { $p.Kill(); throw "System audio run still going after 40 s" }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(Blockparty VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          Compress-Archive -Path deploy\* -DestinationPath Blockparty-Windows.zip
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DSourceDir=..\deploy" windows\blockparty.iss
+          Get-Item Blockparty-Windows.zip, Blockparty-Windows-Setup.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Blockparty-Windows-Setup.exe
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Blockparty-Windows.zip
+          archive: false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test-windows
+          path: smoke-windows*.png
+          if-no-files-found: ignore
+
+  linux:
+    name: Linux (AppImage)
+    # The oldest supported runner, so the AppImage runs on older distros.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libpulse-dev libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libegl1 libfuse2
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtmultimedia
+          cache: true
+      - run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
+      - run: QT_PREFIX="$QT_ROOT_DIR" tools/make-appimage.sh
+      - name: Smoke test
+        run: |
+          QT_QPA_PLATFORM=offscreen ./Blockparty-Linux-x86_64.AppImage --version
+          QT_QPA_PLATFORM=offscreen ./Blockparty-Linux-x86_64.AppImage --grab smoke-linux.png --after 3000
+          test -f smoke-linux.png
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Blockparty-Linux-x86_64.AppImage
+          archive: false
+
+  release:
+    name: Publish
+    needs: [macos, windows, linux]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # to publish on the Releases page
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+          pattern: Blockparty-*
+
+      - name: Release notes
+        run: |
+          ls -la dist
+          cat > release-notes.md <<'NOTES'
+          | | Download |
+          |---|---|
+          | **macOS** 12 or later (Apple Silicon and Intel) | `Blockparty-macOS.dmg` |
+          | **Windows** 10 (1809+) or 11, 64-bit | `Blockparty-Windows-Setup.exe` (installer) or `Blockparty-Windows.zip` (portable) |
+          | **Linux** x86-64 | `Blockparty-Linux-x86_64.AppImage` |
+
+          **macOS:** open the .dmg and drag **Blockparty** to Applications. It isn't notarized, so before the first launch run this in Terminal:
 
           ```
           xattr -cr /Applications/Blockparty.app
           ```
 
           Then allow the microphone (and, for *System audio*, system audio recording) when macOS asks.
+
+          **Windows:** it isn't signed yet, so SmartScreen may say *Windows protected your PC*: click **More info → Run anyway**.
+
+          **Linux:** make the AppImage executable (`chmod +x Blockparty-Linux-x86_64.AppImage`) and run it. *System audio* needs PipeWire (`pw-loopback`).
           NOTES
 
       - name: Publish as the "Latest build" pre-release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --cleanup-tag --yes || true
-          gh release create latest Blockparty-macOS.dmg --prerelease --target "$GITHUB_SHA" \
+          gh release create latest dist/* --prerelease --target "$GITHUB_SHA" \
             --title "Latest build ($(git log -1 --format=%cs) · ${GITHUB_SHA::7})" \
             --notes-file release-notes.md
 
       - name: Publish the tagged release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Blockparty-macOS.dmg
+          files: dist/*
           body_path: release-notes.md
-          # v0.1.0-beta -> "Blockparty 0.1.0 beta", a pre-release
+          # v0.1.0-beta -> "Blockparty v0.1.0-beta", a pre-release
           name: Blockparty ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-') }}
-
-  linux:
-    name: Linux (compile check)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libpulse-dev
-      - uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          modules: qtmultimedia
-          cache: true
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
-      - run: QT_QPA_PLATFORM=offscreen ./build/blockparty --version

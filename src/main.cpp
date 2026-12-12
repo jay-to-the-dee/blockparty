@@ -9,6 +9,9 @@
 #include <QStyleFactory>
 #include <QTimer>
 #include <cstdio>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #include "mainwindow.h"
 #include "amarok/glanalyzer2.h"
@@ -19,6 +22,14 @@
 #include "micengine.h"
 
 int main(int argc, char* argv[]) {
+#ifdef Q_OS_WIN
+  // A GUI app has no console; when started from one with options (--help,
+  // --list-devices, ...), print there.
+  if (argc > 1 && AttachConsole(ATTACH_PARENT_PROCESS)) {
+    std::freopen("CONOUT$", "w", stdout);
+    std::freopen("CONOUT$", "w", stderr);
+  }
+#endif
   QSettings::setDefaultFormat(QSettings::NativeFormat);
 
   QApplication app(argc, argv);

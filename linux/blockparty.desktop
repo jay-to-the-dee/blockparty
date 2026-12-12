@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Blockparty
+Comment=Clementine's spectrum analyzers, live from your microphone or system audio
+Exec=blockparty
+Icon=blockparty
+Categories=AudioVideo;Audio;

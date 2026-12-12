@@ -119,6 +119,10 @@ def main():
     get(1024).save(OUT / "blockparty.png")
     get(256).save(OUT / "blockparty-256.png")
     get(32).save(OUT / "blockparty-32.png")
+    # Windows: one .ico with every size Explorer and the taskbar ask for.
+    sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+    get(256).save(OUT / "blockparty.ico", sizes=[(n, n) for n in sizes],
+                  append_images=[get(n) for n in sizes[:-1]])
 
 
 if __name__ == "__main__":
