@@ -168,7 +168,9 @@ Download **Blockparty-Windows-Setup.exe** (installer: Start menu entry,
 uninstaller, no admin rights needed) or **Blockparty-Windows.zip** (portable:
 unzip anywhere and run `Blockparty.exe`) from the **Releases** page. Windows
 10 (1809 or later) or 11, 64-bit. It isn't signed yet, so SmartScreen may
-say *Windows protected your PC*: click **More info → Run anyway**.
+say *Windows protected your PC*: click **More info → Run anyway**. (Signing
+through the [SignPath Foundation](https://signpath.org), which signs
+open-source Windows builds for free, is planned.)
 
 **System audio (what's playing)** captures the default output with WASAPI
 loopback (`src/winsystemaudio.cpp`): no extra drivers or permissions, and it
