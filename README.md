@@ -144,6 +144,18 @@ it started, until `xattr -cr` removed the leftover quarantine and provenance
 flags.) macOS then asks for microphone access. A new build needs the same
 step and may ask for the microphone again.
 
+Downloading with the GitHub CLI skips the flags altogether, since only
+browsers add them: `gh release download latest -R jay-to-the-dee/blockparty -p '*.dmg'`.
+
+> **Help wanted: macOS signing.** Signing and notarizing with an Apple
+> Developer ID would make the app open with a double-click, with no
+> Terminal step, and keep its microphone permission across updates. That
+> needs a paid Apple Developer Program membership ($99 a year). If you'd
+> sponsor one, or you already have a Developer ID and would sign releases
+> (CI builds the DMG; you sign and notarize it), please open an issue.
+> Please don't send certificates or keys: a Developer ID belongs to the
+> person who holds it.
+
 **System audio (what's playing)** is in the Input list on macOS 14.2 or later.
 It taps every app's output with Core Audio (no BlackHole needed). The first
 time, macOS asks to allow system audio recording. If the meter stays empty,
