@@ -12,6 +12,9 @@
 
 #include "mainwindow.h"
 #include "amarok/glanalyzer2.h"
+#ifdef Q_OS_MACOS
+#include "mactouchbar.h"
+#endif
 #include "touchbaranalyzer.h"
 #include "micengine.h"
 
@@ -55,12 +58,22 @@ int main(int argc, char* argv[]) {
   QCommandLineOption size("size", "Window size WxH (testing).", "WxH");
   QCommandLineOption grab_tb("grab-touchbar", "With --grab: also save the Touch Bar image to <png> (testing).", "png");
   QCommandLineOption swirls_up("swirls-upscaled", "Swirls (Amarok): draw a 4x upscale of Amarok's textures instead of the redrawn ones.");
+  QCommandLineOption tb_info("touch-bar-info", "Show whether a Touch Bar was found, and why, then exit.");
   QCommandLineOption analyzer("analyzer", "Use analyzer class <name>, e.g. BlockAnalyzer (also saved; testing).", "name");
   QCommandLineOption fps("fps", "Frame rate: 20, 25, 30 or 60 (also saved; testing).", "n");
   analyzer.setFlags(QCommandLineOption::HiddenFromHelp);
   fps.setFlags(QCommandLineOption::HiddenFromHelp);
-  cli.addOptions({list, device, format, gain, grab, after, size, grab_tb, swirls_up, analyzer, fps});
+  cli.addOptions({list, device, format, gain, grab, after, size, grab_tb, swirls_up, tb_info, analyzer, fps});
   cli.process(app);
+
+  if (cli.isSet(tb_info)) {
+#ifdef Q_OS_MACOS
+    std::printf("%s", qPrintable(MacTouchBar::detectionReport()));
+#else
+    std::printf("No Touch Bar support outside macOS.\n");
+#endif
+    return 0;
+  }
 
   if (cli.isSet(list)) {
     const QAudioDevice def = QMediaDevices::defaultAudioInput();

@@ -95,6 +95,7 @@ jobs:
         run: |
           pgrep -lx TouchBarServer && echo "::warning::TouchBarServer runs on a Mac without a Touch Bar" || echo "no TouchBarServer: good"
           pgrep -lx ControlStrip || true
+          QT_QPA_PLATFORM=offscreen build/Blockparty.app/Contents/MacOS/Blockparty --touch-bar-info
 
       - name: Smoke test (system audio input)
         continue-on-error: true

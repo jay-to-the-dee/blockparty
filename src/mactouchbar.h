@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QObject>
+#include <QString>
 #include <memory>
 
 class QTimer;
@@ -24,6 +25,8 @@ class MacTouchBar : public QObject {
 
   // True if this Mac can show a Touch Bar at all (also macOS 10.12.2+).
   static bool isAvailable();
+  // What the detection found, for --touch-bar-info.
+  static QString detectionReport();
   void setEnabled(bool on);
   bool enabled() const { return enabled_; }
   // Whether the over-other-apps Control Strip button could be added.

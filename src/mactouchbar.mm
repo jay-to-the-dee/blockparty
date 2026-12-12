@@ -8,7 +8,7 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #include <dlfcn.h>
-#include <libproc.h>
+#include <sys/sysctl.h>
 
 #include <cstring>
 #include <vector>
@@ -156,26 +156,38 @@ struct MacTouchBar::Impl {
 };
 
 namespace {
-// macOS runs TouchBarServer only on Macs that have a Touch Bar; every Mac
-// has the NSTouchBar class, so that alone doesn't tell.
-bool touchBarServerRunning() {
-  const int n = proc_listallpids(nullptr, 0);
-  if (n <= 0) return false;
-  std::vector<pid_t> pids(n + 64);
-  const int got = proc_listallpids(pids.data(), int(pids.size() * sizeof(pid_t)));
-  char name[2 * MAXCOMLEN + 1];
-  for (int i = 0; i < got; ++i) {
-    if (proc_name(pids[i], name, sizeof(name)) > 0 && strcmp(name, "TouchBarServer") == 0)
-      return true;
+// Whether a process of this name runs, for any user. sysctl lists every
+// process with its name (as pgrep does); proc_name() can't read other
+// users' processes, such as root's TouchBarServer.
+bool processRunning(const char* wanted) {
+  int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0};
+  size_t size = 0;
+  if (sysctl(mib, 3, nullptr, &size, nullptr, 0) != 0) return false;
+  std::vector<kinfo_proc> procs(size / sizeof(kinfo_proc) + 32);
+  size = procs.size() * sizeof(kinfo_proc);
+  if (sysctl(mib, 3, procs.data(), &size, nullptr, 0) != 0) return false;
+  for (size_t i = 0; i < size / sizeof(kinfo_proc); ++i) {
+    if (strncmp(procs[i].kp_proc.p_comm, wanted, MAXCOMLEN) == 0) return true;
   }
   return false;
 }
 }  // namespace
 
+QString MacTouchBar::detectionReport() {
+  QString r;
+  for (const char* n : {"TouchBarServer", "ControlStrip", "launchd"})
+    r += QStringLiteral("%1: %2\n").arg(QLatin1String(n), processRunning(n) ? "running" : "not found");
+  r += QStringLiteral("Touch Bar available: %1\n").arg(isAvailable() ? "yes" : "no");
+  return r;
+}
+
+// Every Mac has the NSTouchBar class, so that alone doesn't tell; macOS runs
+// TouchBarServer (and the Control Strip) only on Macs with a Touch Bar.
 bool MacTouchBar::isAvailable() {
   static const bool available = [] {
     if (@available(macOS 10.12.2, *))
-      return NSClassFromString(@"NSTouchBar") != nil && touchBarServerRunning();
+      return NSClassFromString(@"NSTouchBar") != nil &&
+             (processRunning("TouchBarServer") || processRunning("ControlStrip"));
     return false;
   }();
   return available;
