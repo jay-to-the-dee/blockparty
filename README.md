@@ -179,9 +179,11 @@ Recording* (in its *System Audio Recording Only* section).
 
 ### Linux
 
-`tools/build-linux.sh` builds against Qt 6.8.3 installed with aqtinstall
-in `~/build/blockparty-tools` (no root needed) and adds **Blockparty** to
-the app menu.
+`tools/build-linux.sh` builds it with CMake and Ninja against Qt 6.8 or later
+(with Qt Multimedia) and adds **Blockparty** to your app menu. It uses your
+distribution's Qt (on Ubuntu: `qt6-base-dev qt6-multimedia-dev`), or set
+`QT_PREFIX` to another one, for example a Qt installed with aqtinstall:
+`QT_PREFIX=~/Qt/6.8.3/gcc_64 tools/build-linux.sh`.
 
 ## Icon
 
