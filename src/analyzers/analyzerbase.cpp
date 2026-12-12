@@ -114,7 +114,7 @@ void Analyzer::Base::changeEvent(QEvent* e) {
 
 void Analyzer::Base::paintEvent(QPaintEvent* e) {
   QPainter p(this);
-  p.fillRect(e->rect(), palette().color(QPalette::Window));
+  if (fills_background_) p.fillRect(e->rect(), palette().color(QPalette::Window));
 
   // Until it's given an engine, as when stopped.
   switch (engine_ ? engine_->state() : Engine::Empty) {

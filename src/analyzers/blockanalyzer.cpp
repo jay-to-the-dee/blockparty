@@ -66,6 +66,7 @@ BlockAnalyzer::BlockAnalyzer(QWidget* parent)
   setMaximumWidth(kMaxColumns * (kWidth + 1) - 1);
 
   setAttribute(Qt::WA_OpaquePaintEvent, true);
+  fills_background_ = false;  // Blockparty: the canvas covers the widget
 }
 
 BlockAnalyzer::~BlockAnalyzer() {}
@@ -167,7 +168,10 @@ void BlockAnalyzer::analyze(QPainter& p, const Analyzer::Scope& s,
   // Moving the window to a screen with a different scale factor doesn't
   // resize the widget, so catch it here.
   if (canvas_.devicePixelRatio() != devicePixelRatioF()) updateLayout();
-  if (canvas_.isNull()) return;
+  if (canvas_.isNull()) {
+    p.fillRect(rect(), palette().color(QPalette::Window));
+    return;
+  }
 
   p.setCompositionMode(QPainter::CompositionMode_Source);
 

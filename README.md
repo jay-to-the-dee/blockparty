@@ -48,9 +48,12 @@ The native app. `src/analyzers/` holds Clementine's analyzer sources
 **verbatim** from
 [clementine-player/Clementine](https://github.com/clementine-player/Clementine)
 commit `8faaadb8264c75daddcb4bd88372f5da2c99b5bd`, and `data/` holds the two
-Rainbow analyzer images. The one local change: `analyzercontainer.cpp` gains
-three includes and three `AddAnalyzerType` lines (marked "Blockparty") to
-add the Amarok OpenGL analyzers below to the menu. Small headers in `src/shim/`
+Rainbow analyzer images. Local changes, each marked "Blockparty":
+`analyzercontainer.cpp` gains three includes and three `AddAnalyzerType`
+lines to add the Amarok OpenGL analyzers below to the menu; to save CPU,
+`analyzerbase` lets an analyzer skip the background fill when it covers its
+whole widget, and `blockanalyzer.cpp` uses that and copies each block row's
+repeated scanlines instead of drawing them again. Small headers in `src/shim/`
 stand in for the parts of Clementine they include, and `src/micengine.cpp`
 replaces the GStreamer engine: it captures from a live input in whatever
 sample format the device delivers, converts to the interleaved stereo int16

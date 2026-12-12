@@ -118,6 +118,8 @@ class Base : public QWidget {
 
   bool new_frame_;
   bool is_playing_;
+  // Blockparty: false for analyzers that cover their whole widget themselves.
+  bool fills_background_ = true;
 
   QVector<uint> barkband_table_;
   double prev_colors_[10][3];
