@@ -36,10 +36,13 @@ class GLAnalyzer : public GLBase {
     float depth;
     std::vector<QVector3D> eye;
     GlPort::Rgba color;
+    int layer = 0;  // drawn in layer order, then back to front
   };
 
   void step(const Analyzer::Scope& s);  // one of the original 15 ms frames
-  void cube(const QMatrix4x4& m, const GlPort::Rgba& c);
+  void draw();  // the last step's scene
+  // Adds the cube's faces that face the camera; returns whether its top does.
+  bool cube(const QMatrix4x4& m, const GlPort::Rgba& c, int layer = 0);
   void drawBar(float x, float height);
   void drawPeak(float x, float y);
   void drawFloor();

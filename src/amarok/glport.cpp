@@ -96,6 +96,19 @@ void Canvas::polygon(const std::vector<QVector3D>& v, const Rgba& c, Blend blend
   for (const QVector3D& p : e) poly << project(p);
   setBlend(blend);
   painter_.setBrush(c.color());
+  if (blend == Blend::Opaque && painter_.testRenderHint(QPainter::Antialiasing)) {
+    // Antialiased filling is several times slower than plain filling for big
+    // shapes. Fill plainly, then smooth the edges with an antialiased
+    // one-pixel outline in the same colour: it looks the same.
+    painter_.setRenderHint(QPainter::Antialiasing, false);
+    painter_.drawPolygon(poly);
+    painter_.setRenderHint(QPainter::Antialiasing, true);
+    painter_.setBrush(Qt::NoBrush);
+    painter_.setPen(QPen(c.color(), 1.0));
+    painter_.drawPolygon(poly);
+    painter_.setPen(Qt::NoPen);
+    return;
+  }
   painter_.drawPolygon(poly);
 }
 

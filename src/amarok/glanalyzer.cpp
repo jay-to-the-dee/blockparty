@@ -10,6 +10,7 @@
 
 #include <QMouseEvent>
 #include <algorithm>
+#include <cmath>
 
 using GlPort::Blend;
 using GlPort::Rgba;
@@ -44,23 +45,55 @@ void GLAnalyzer::resized(const QSize&) {
 }
 
 void GLAnalyzer::frame(const Analyzer::Scope& s) {
+  // The motion runs in the original's 15 ms steps, but only the last step's
+  // scene is drawn: drawing each one cost several redraws a frame at low
+  // framerates, and fell further behind the bigger the window.
   pending_ = std::min(pending_ + tick(), 0.15);
-  if (pending_ < 0.015) return;
+  int steps = 0;
   while (pending_ >= 0.015) {
     pending_ -= 0.015;
     step(s);
+    ++steps;
   }
+  if (steps == 0) return;
+  // The skipped steps' fades (each drew, then faded by 8%) in one go.
+  if (steps > 1) canvas_.fillAll({0.0f, 0.0f, 0.1f, 1.0f - std::pow(0.92f, float(steps - 1))},
+                                 Blend::Alpha);
+  draw();
 }
 
-void GLAnalyzer::cube(const QMatrix4x4& m, const Rgba& c) {
+void GLAnalyzer::draw() {
+  // Depth testing, by drawing the faces back to front. (The faces are
+  // already in eye space, so no further model-view transform.)
+  std::stable_sort(faces_.begin(), faces_.end(), [](const Face& a, const Face& b) {
+    return a.layer != b.layer ? a.layer < b.layer : a.depth < b.depth;
+  });
+  canvas_.modelview.setToIdentity();
+  for (const Face& f : faces_) canvas_.polygon(f.eye, f.color, Blend::Opaque);
+  for (const auto& l : lines_) canvas_.line(l.first, l.second, {0.0f, 0.0f, 1.0f});
+
+  // paintGL(): fade everything towards dark blue, leaving trails.
+  canvas_.fillAll({0.0f, 0.0f, 0.1f, 0.08f}, Blend::Alpha);
+}
+
+bool GLAnalyzer::cube(const QMatrix4x4& m, const Rgba& c, int layer) {
+  const QVector3D centre = m.map(QVector3D(0.5f, 0.5f, 0.5f));
+  bool top_visible = false;
   for (const auto& f : kFaces) {
-    Face face{0, {}, c};
+    Face face{0, {}, c, layer};
+    QVector3D mid;
     for (const auto& v : f) {
       face.eye.push_back(m.map(QVector3D(v[0], v[1], v[2])));
-      face.depth += face.eye.back().z() / 4;
+      mid += face.eye.back() / 4;
     }
+    // Faces turned away from the camera (which looks down -z) are hidden by
+    // the cube's front faces: skip them, as a depth buffer would.
+    if (mid.z() - centre.z() < -1e-5f) continue;
+    if (&f == &kFaces[0]) top_visible = true;
+    face.depth = mid.z();
     faces_.push_back(std::move(face));
   }
+  return top_visible;
 }
 
 void GLAnalyzer::step(const Analyzer::Scope& s) {
@@ -98,17 +131,6 @@ void GLAnalyzer::step(const Analyzer::Scope& s) {
     drawBar(x, y);
     drawPeak(x, pk.level);
   }
-
-  // Depth testing, by drawing the faces back to front. (The faces are
-  // already in eye space, so no further model-view transform.)
-  std::stable_sort(faces_.begin(), faces_.end(),
-                   [](const Face& a, const Face& b) { return a.depth < b.depth; });
-  canvas_.modelview.setToIdentity();
-  for (const Face& f : faces_) canvas_.polygon(f.eye, f.color, Blend::Opaque);
-  for (const auto& l : lines_) canvas_.line(l.first, l.second, {0.0f, 0.0f, 1.0f});
-
-  // paintGL(): fade everything towards dark blue, leaving trails.
-  canvas_.fillAll({0.0f, 0.0f, 0.1f, 0.08f}, Blend::Alpha);
 }
 
 void GLAnalyzer::drawBar(float xPos, float height) {
@@ -123,7 +145,11 @@ void GLAnalyzer::drawFloor() {
   QMatrix4x4 m = scene_;
   m.translate(-16.0f, -11.0f, -4.0f);
   m.scale(32.0f, 1.0f, 10.0f);
-  cube(m, {0.5f, 0.625f, 1.0f});  // Amarok blue
+  // The bars stand on the floor, a slab too big to sort by its faces'
+  // middles: seen from above it is behind all of them, from below in front.
+  const size_t first = faces_.size();
+  const bool from_above = cube(m, {0.5f, 0.625f, 1.0f});  // Amarok blue
+  for (size_t i = first; i < faces_.size(); ++i) faces_[i].layer = from_above ? -1 : 1;
   for (int i = 0; i + 1 < 30; i += 2)
     lines_.push_back({m.map(QVector3D(kFrame[i][0], kFrame[i][1], kFrame[i][2])),
                       m.map(QVector3D(kFrame[i + 1][0], kFrame[i + 1][1], kFrame[i + 1][2]))});
