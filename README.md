@@ -63,18 +63,15 @@ Two additions that Amarok 1.4 didn't have:
   Let go and the usual slow tumble carries on from where you left it. A plain
   click still opens the menu and a double-click still goes full screen. (The
   Touch Bar copy keeps its own tumble.)
-- **Sharper swirls.** Swirls can draw three versions of its textures,
-  chosen under View → Swirls Textures (macOS) or with `swirls=` in the
-  `[Analyzer]` settings:
-  - **Redrawn** (the default): `wirl1-redrawn.png`/`wirl2-redrawn.png`,
-    repainted from scratch at 1024 px by `tools/make-swirls.py` the way the
-    originals look to have been made: streaks painted out from the middle,
-    then whirled into spiral arms. Only the palette and the alpha falloff come
-    from the originals.
-  - **Upscaled**: `wirl1-hd.png`/`wirl2-hd.png`, Amarok's 128 px textures
-    upscaled 4× to 512 px with the `4x_foolhardy_Remacri` ESRGAN model (RGB
-    through the model, alpha with Lanczos).
-  - **Amarok Original**: the 128 px textures as they were.
+- **Sharper swirls.** Swirls draws `wirl1-redrawn.png`/`wirl2-redrawn.png`,
+  repainted from scratch at 1024 px by `tools/make-swirls.py` the way the
+  originals look to have been made: streaks painted out from the middle, then
+  whirled into spiral arms. Only the palette and the alpha falloff come from
+  Amarok's 128 px originals. To compare, `--swirls-upscaled` draws
+  `wirl1-hd.png`/`wirl2-hd.png` instead: the originals upscaled 4× to 512 px
+  with the `4x_foolhardy_Remacri` ESRGAN model (RGB through the model, alpha
+  with Lanczos). The originals stay in `data/amarok` as the tools' reference;
+  the app doesn't ship them.
 - **Sharper balls and grid.** `tools/make-amarok-textures.py` redraws
   Amarok's other small textures from the shapes measured in them: the ball
   (32 → 128 px), Bouncing Balls' grid (64 → 256 px) and Swirls' glowing dot
@@ -114,7 +111,7 @@ The analyzer is drawn at the width of the part of the Touch Bar that is
 visible. Nyanalyzer Cat, Rainbow Dash and the Sonogram, which draw their
 newest content at the right, sit at the right-hand end.
 
-*View → Touch Bar* picks what it shows: **Same as Window** (the default), any
+*View → Touch Bar* (only on Macs that have one) picks what it shows: **Same as Window** (the default), any
 other analyzer, or **Off** for both. `src/touchbaranalyzer.cpp` runs a
 second, never-shown copy of the analyzer and steps it one frame per image, so
 a different analyzer there costs no more than the same one; `src/mactouchbar.mm` puts the images on the Touch Bar.

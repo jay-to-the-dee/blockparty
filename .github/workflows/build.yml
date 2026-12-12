@@ -90,6 +90,12 @@ jobs:
           test -f smoke.png
           test -f smoke-touchbar.png
 
+      - name: Touch Bar detection (runner has none)
+        continue-on-error: true
+        run: |
+          pgrep -lx TouchBarServer && echo "::warning::TouchBarServer runs on a Mac without a Touch Bar" || echo "no TouchBarServer: good"
+          pgrep -lx ControlStrip || true
+
       - name: Smoke test (system audio input)
         continue-on-error: true
         run: |

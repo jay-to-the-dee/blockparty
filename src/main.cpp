@@ -11,6 +11,7 @@
 #include <cstdio>
 
 #include "mainwindow.h"
+#include "amarok/glanalyzer2.h"
 #include "touchbaranalyzer.h"
 #include "micengine.h"
 
@@ -53,11 +54,12 @@ int main(int argc, char* argv[]) {
   QCommandLineOption after("after", "With --grab: wait <ms> first (default 3000).", "ms", "3000");
   QCommandLineOption size("size", "Window size WxH (testing).", "WxH");
   QCommandLineOption grab_tb("grab-touchbar", "With --grab: also save the Touch Bar image to <png> (testing).", "png");
+  QCommandLineOption swirls_up("swirls-upscaled", "Swirls (Amarok): draw a 4x upscale of Amarok's textures instead of the redrawn ones.");
   QCommandLineOption analyzer("analyzer", "Use analyzer class <name>, e.g. BlockAnalyzer (also saved; testing).", "name");
   QCommandLineOption fps("fps", "Frame rate: 20, 25, 30 or 60 (also saved; testing).", "n");
   analyzer.setFlags(QCommandLineOption::HiddenFromHelp);
   fps.setFlags(QCommandLineOption::HiddenFromHelp);
-  cli.addOptions({list, device, format, gain, grab, after, size, grab_tb, analyzer, fps});
+  cli.addOptions({list, device, format, gain, grab, after, size, grab_tb, swirls_up, analyzer, fps});
   cli.process(app);
 
   if (cli.isSet(list)) {
@@ -84,6 +86,8 @@ int main(int argc, char* argv[]) {
                                               : QAudioFormat::Unknown);
   }
   if (cli.isSet(gain)) settings.setValue("input/gainDb", cli.value(gain).toDouble());
+  GLAnalyzer2::setUpscaled(cli.isSet(swirls_up));
+  settings.remove("Analyzer/swirls");  // the old View > Swirls Textures choice
   if (cli.isSet(analyzer)) settings.setValue("Analyzer/type", cli.value(analyzer));
   if (cli.isSet(fps)) settings.setValue("Analyzer/framerate", cli.value(fps).toInt());
 

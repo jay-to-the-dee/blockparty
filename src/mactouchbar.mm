@@ -8,6 +8,10 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #include <dlfcn.h>
+#include <libproc.h>
+
+#include <cstring>
+#include <vector>
 
 #include <QImage>
 #include <QTimer>
@@ -151,9 +155,30 @@ struct MacTouchBar::Impl {
   bool strip_added = false;
 };
 
-bool MacTouchBar::isAvailable() {
-  if (@available(macOS 10.12.2, *)) return NSClassFromString(@"NSTouchBar") != nil;
+namespace {
+// macOS runs TouchBarServer only on Macs that have a Touch Bar; every Mac
+// has the NSTouchBar class, so that alone doesn't tell.
+bool touchBarServerRunning() {
+  const int n = proc_listallpids(nullptr, 0);
+  if (n <= 0) return false;
+  std::vector<pid_t> pids(n + 64);
+  const int got = proc_listallpids(pids.data(), int(pids.size() * sizeof(pid_t)));
+  char name[2 * MAXCOMLEN + 1];
+  for (int i = 0; i < got; ++i) {
+    if (proc_name(pids[i], name, sizeof(name)) > 0 && strcmp(name, "TouchBarServer") == 0)
+      return true;
+  }
   return false;
+}
+}  // namespace
+
+bool MacTouchBar::isAvailable() {
+  static const bool available = [] {
+    if (@available(macOS 10.12.2, *))
+      return NSClassFromString(@"NSTouchBar") != nil && touchBarServerRunning();
+    return false;
+  }();
+  return available;
 }
 
 MacTouchBar::MacTouchBar(TouchBarAnalyzer* analyzer, QWidget* window, QObject* parent)

@@ -55,15 +55,15 @@ qt_add_resources(blockparty "app_icon"
   FILES icons/blockparty-256.png icons/blockparty-32.png
 )
 
-# Their textures, from Amarok 1.4.10 src/data, as ":/amarok/<name>.png".
+# Their textures, as ":/amarok/<name>.png": redrawn or upscaled versions of
+# Amarok 1.4.10's (see the README). The originals stay in data/amarok as the
+# tools' reference, but the app doesn't ship them.
 qt_add_resources(blockparty "amarok_data"
   PREFIX "/amarok"
   BASE data/amarok
-  FILES data/amarok/dot.png data/amarok/wirl1.png data/amarok/wirl2.png
+  FILES data/amarok/wirl1-redrawn.png data/amarok/wirl2-redrawn.png
         data/amarok/wirl1-hd.png data/amarok/wirl2-hd.png
-        data/amarok/wirl1-redrawn.png data/amarok/wirl2-redrawn.png
         data/amarok/ball-hd.png data/amarok/grid-hd.png data/amarok/dot-hd.png
-        data/amarok/ball.png data/amarok/grid.png
 )
 
 target_include_directories(blockparty PRIVATE src src/shim src/analyzers)

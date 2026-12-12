@@ -30,7 +30,6 @@
 #include <QPermissions>
 #endif
 
-#include "amarok/glanalyzer2.h"
 #include "analyzers/analyzercontainer.h"
 #include "levelmeter.h"
 #include "themes.h"
@@ -126,19 +125,6 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   view->addAction(hide_bar_);
   view->addSeparator();
   view->addAction(pause_);
-  // Swirls (Amarok) textures, to compare the three versions.
-  QMenu* swirls = view->addMenu(tr("Swirls Textures"));
-  QActionGroup* swirl_group = new QActionGroup(swirls);
-  for (const auto& [set, label] : {std::pair{"redrawn", tr("Redrawn (1024 px)")},
-                                   std::pair{"upscaled", tr("Upscaled (512 px)")},
-                                   std::pair{"original", tr("Amarok Original (128 px)")}}) {
-    QAction* a = swirls->addAction(label);
-    a->setCheckable(true);
-    a->setChecked(GLAnalyzer2::textureSet() == set);
-    swirl_group->addAction(a);
-    const QString name = set;
-    connect(a, &QAction::triggered, this, [name] { GLAnalyzer2::setTextureSet(name); });
-  }
   if (MacTouchBar::isAvailable()) {
     // The analyzer on a MacBook Pro's Touch Bar, and a Control Strip button
     // that shows it over other apps.
