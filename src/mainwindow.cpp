@@ -260,14 +260,25 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
     populateInputs();
   });
 
-  connect(level_timer_, &QTimer::timeout, this, [this] {
+  // The meter repaints with the analyzer's frames, not on a timer of its own:
+  // on macOS every separate repaint flushes the whole window again. The timer
+  // only takes over if the analyzer stops ticking.
+  auto meter = [this] {
     float l, r;
     if (engine_->takePeaks(&l, &r))
       level_->setPeaks(l, r);
     else
       level_->reset();
+  };
+  connect(zoom_, &ZoomView::frameTick, this, [this, meter] {
+    meter();
+    level_timer_->start(250);
   });
-  level_timer_->start(33);  // ~30 fps, smooth enough for a meter
+  connect(level_timer_, &QTimer::timeout, this, [this, meter] {
+    meter();
+    level_timer_->start(33);
+  });
+  level_timer_->start(33);
 
   // Hand focus back to the window after using a control, so the keyboard
   // shortcuts keep working.

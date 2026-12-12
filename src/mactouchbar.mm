@@ -279,7 +279,15 @@ void MacTouchBar::tick() {
   const qreal scale = shown.window.backingScaleFactor > 0 ? shown.window.backingScaleFactor : 2;
   const QImage img =
       analyzer_->frame(QSize(qRound(vr.size.width), qRound(vr.size.height)), scale);
+  // Tagged with the Touch Bar's own colour space, Core Animation can use the
+  // pixels as they are; tagged sRGB, it colour-converted every frame.
   CGImageRef cg = img.toCGImage();
+  if (CGColorSpaceRef space = shown.window.colorSpace.CGColorSpace) {
+    if (CGImageRef tagged = CGImageCreateCopyWithColorSpace(cg, space)) {
+      CGImageRelease(cg);
+      cg = tagged;
+    }
+  }
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
   shown.imageLayer.frame = NSRectToCGRect(vr);

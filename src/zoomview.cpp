@@ -11,17 +11,6 @@
 #include <QResizeEvent>
 #include <QWheelEvent>
 
-namespace {
-// Every analyzer paints its whole rectangle (Analyzer::Base fills it first),
-// so nothing beneath it needs painting: telling Qt saves a pass over every
-// pixel of it per frame (the container's background), which adds up at
-// Retina sizes.
-void markOpaque(QObject* o) {
-  if (o->isWidgetType() && o->inherits("Analyzer::Base"))
-    static_cast<QWidget*>(o)->setAttribute(Qt::WA_OpaquePaintEvent);
-}
-}  // namespace
-
 ZoomView::ZoomView(QWidget* inner, QWidget* parent) : QGraphicsView(parent), inner_(inner) {
   setScene(new QGraphicsScene(this));
   // Experiment: let the GPU composite the view (BLOCKPARTY_GL_VIEWPORT=1).
@@ -31,7 +20,7 @@ ZoomView::ZoomView(QWidget* inner, QWidget* parent) : QGraphicsView(parent), inn
   // the widget's menus stay real popup windows.
   for (QMenu* m : inner->findChildren<QMenu*>(Qt::FindDirectChildrenOnly))
     m->setParent(this, m->windowFlags());
-  for (QObject* o : inner->children()) markOpaque(o);
+  for (QObject* o : inner->children()) hookAnalyzer(o);
   inner->installEventFilter(this);  // and analyzers made later
   proxy_ = scene()->addWidget(inner);
   // The scene gets no mouse input; forward() hands it to the widget instead.
@@ -115,8 +104,20 @@ void ZoomView::wheelEvent(QWheelEvent* e) {
   e->setAccepted(w.isAccepted());
 }
 
+// Every analyzer paints its whole rectangle, so nothing beneath it needs
+// painting: telling Qt saves a pass over every pixel of it per frame, which
+// adds up at Retina sizes. Its frame timer is watched too, so other widgets
+// can repaint in the same pass rather than flushing the window again.
+void ZoomView::hookAnalyzer(QObject* o) {
+  if (!o->isWidgetType() || !o->inherits("Analyzer::Base")) return;
+  static_cast<QWidget*>(o)->setAttribute(Qt::WA_OpaquePaintEvent);
+  o->installEventFilter(this);
+}
+
 bool ZoomView::eventFilter(QObject* o, QEvent* e) {
   if (o == inner_ && e->type() == QEvent::ChildAdded)
-    markOpaque(static_cast<QChildEvent*>(e)->child());
+    hookAnalyzer(static_cast<QChildEvent*>(e)->child());
+  else if (o != inner_ && e->type() == QEvent::Timer)
+    emit frameTick();
   return QGraphicsView::eventFilter(o, e);
 }

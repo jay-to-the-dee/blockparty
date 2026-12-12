@@ -106,7 +106,7 @@ void TouchBarAnalyzer::sync() {
 }
 
 QImage TouchBarAnalyzer::frame(const QSize& size, qreal scale) {
-  QImage img(size * scale, QImage::Format_ARGB32_Premultiplied);
+  QImage img(size * scale, QImage::Format_RGB32);  // opaque: nothing to unpremultiply
   img.setDevicePixelRatio(scale);
   img.fill(Qt::black);
   if (!analyzer_ || size.isEmpty()) return img;

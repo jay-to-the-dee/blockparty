@@ -20,6 +20,10 @@ class ZoomView : public QGraphicsView {
   void setZoom(int zoom);
   int zoom() const { return zoom_; }
 
+ signals:
+  // An analyzer in the view is about to start a new frame.
+  void frameTick();
+
  protected:
   bool eventFilter(QObject* o, QEvent* e) override;
   void resizeEvent(QResizeEvent* e) override;
@@ -31,6 +35,7 @@ class ZoomView : public QGraphicsView {
 
  private:
   void relayout();
+  void hookAnalyzer(QObject* o);
   void forward(QMouseEvent* e);
 
   QWidget* inner_;
