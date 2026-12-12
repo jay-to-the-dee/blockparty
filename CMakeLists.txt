@@ -31,6 +31,7 @@ set(AMAROK_GL
 qt_add_executable(mic-analyzer MACOSX_BUNDLE
   src/main.cpp
   src/mainwindow.cpp src/mainwindow.h
+  src/themes.cpp     src/themes.h
   src/micengine.cpp  src/micengine.h
   src/levelmeter.cpp src/levelmeter.h
   src/touchbaranalyzer.cpp src/touchbaranalyzer.h

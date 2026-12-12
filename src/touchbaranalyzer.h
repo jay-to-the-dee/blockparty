@@ -42,6 +42,7 @@ class TouchBarAnalyzer : public QObject {
   Analyzer::Base* analyzer_ = nullptr;
   std::function<void()> next_frame_;
   QString type_ = "-";
+  QString theme_;
   bool psychedelic_ = false;
   int framerate_ = 25;
 };

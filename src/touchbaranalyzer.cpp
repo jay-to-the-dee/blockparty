@@ -16,6 +16,7 @@
 #include "amarok/glanalyzer2.h"
 #include "amarok/glanalyzer3.h"
 #include "strawberry/waverubberanalyzer.h"
+#include "themes.h"
 
 namespace {
 
@@ -43,12 +44,6 @@ TouchBarAnalyzer::TouchBarAnalyzer(EngineBase* engine, QObject* parent)
     : QObject(parent), engine_(engine), host_(new QWidget) {
   // The Touch Bar is black, so the blocks go on black rather than on
   // Clementine's light grey.
-  QPalette p = host_->palette();
-  p.setColor(QPalette::Window, Qt::black);
-  p.setColor(QPalette::Base, Qt::black);
-  p.setColor(QPalette::WindowText, QColor(0xe6, 0xe6, 0xe6));
-  p.setColor(QPalette::Highlight, QColor(0x30, 0x8c, 0xc6));
-  host_->setPalette(p);
   host_->setAttribute(Qt::WA_DontShowOnScreen);
   sync();
 }
@@ -57,6 +52,20 @@ TouchBarAnalyzer::~TouchBarAnalyzer() = default;
 
 void TouchBarAnalyzer::sync() {
   QSettings s;
+  // The Touch Bar is black, so the analyzer goes on black rather than on the
+  // theme's background, in the theme's colour.
+  const Theme& theme = Themes::byId(s.value("window/theme", "classic").toString());
+  if (theme.id != theme_) {
+    theme_ = theme.id;
+    QPalette p = theme.palette();
+    p.setColor(QPalette::Window, Qt::black);
+    p.setColor(QPalette::Base, Qt::black);
+    p.setColor(QPalette::WindowText, QColor(0xe6, 0xe6, 0xe6));
+    p.setColor(QPalette::Midlight, QColor::fromRgbF(theme.highlight.redF() * 0.3,
+                                                     theme.highlight.greenF() * 0.3,
+                                                     theme.highlight.blueF() * 0.3));
+    host_->setPalette(p);
+  }
   s.beginGroup(AnalyzerContainer::kSettingsGroup);
   const QString type = s.value("type", "BlockAnalyzer").toString();
   const bool psychedelic = s.value("psychedelic", false).toBool();

@@ -58,7 +58,7 @@ buffer.
 
 All of Clementine's analyzers are there: right-click (or single-click) the
 analyzer for Block, Bar, Boom, Sonogram, Turbine, Nyanalyzer Cat and Rainbow
-Dash, the framerate and psychedelic colours. Double-click toggles full screen.
+Dash, the framerate and the colour theme. Double-click toggles full screen.
 
 ### Amarok 1.4's OpenGL analyzers
 
@@ -82,7 +82,8 @@ quads, additive blending). That keeps them ordinary analyzers, so they also
 work at 2x/3x and on the Touch Bar, and avoids macOS's deprecated OpenGL.
 Local differences: 3D Bars sorts faces instead of using a depth buffer and is
 stepped at the original 15 ms; the soft ones draw into a smaller canvas that
-is scaled up; antialiasing is off, as in the originals.
+is scaled up. Unlike the originals they are antialiased: it roughly doubles
+3D Bars' small CPU cost and adds a little to the others.
 
 Two additions that Amarok 1.4 didn't have:
 
@@ -114,7 +115,7 @@ differ.
 | Input | any audio input, plus **System audio (what's playing)**: on Linux it runs a PipeWire `pw-loopback` for you, on macOS 14.2+ it uses a Core Audio process tap |
 | Gain | −12 to +36 dB (default 0 dB) |
 | Level meter | stereo peak meter after gain, −60 to 0 dB: blue, amber from −9 dB, red from −3 dB, a 1.5 s peak hold and a clip light; hover for the dB figures |
-| Colours | Classic (Qt Fusion, as in Clementine) or Dark |
+| Colours | colour themes, also in the right-click menu: **Classic** (Qt Fusion, as in Clementine), **Dark**, **Psychedelic** (Clementine's frequency-driven colours on Classic's background; it replaces Clementine's *Use Psychedelic Colors* menu item), then Hi-Fi Display, Amber Terminal, Green Phosphor, Synthwave, Ultraviolet, Deep Sea, Sunset, Forest, Monochrome, Paper & Ink and Rose (`src/themes.cpp`). The Touch Bar keeps its black background and takes the theme's colour |
 | Size | 1×, 2× or 3× blocks, at once: magnifies only the analyzer, crisply (the window and controls stay as they are) |
 | On top | keeps the window above other apps, e.g. beside Spotify while you use it; also T, the right-click menu and the Mac *View* menu; remembered |
 | Keys | Space pause · T always on top · F full screen · H hide the control bar · Esc leave full screen |

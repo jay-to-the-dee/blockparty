@@ -36,8 +36,9 @@ void Canvas::resize(const QSize& px) {
 
 QPainter& Canvas::begin() {
   painter_.begin(&image_);
-  // No antialiasing: the 2004 originals had none, and it is costly here.
-  painter_.setRenderHint(QPainter::Antialiasing, false);
+  // Antialiased edges: the 2004 originals had none, but they look better with
+  // it and today's machines can afford it.
+  painter_.setRenderHint(QPainter::Antialiasing, true);
   painter_.setRenderHint(QPainter::SmoothPixmapTransform, true);
   painter_.setPen(Qt::NoPen);
   return painter_;

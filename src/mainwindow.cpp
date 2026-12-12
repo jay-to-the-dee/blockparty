@@ -33,6 +33,7 @@
 #include "amarok/glanalyzer2.h"
 #include "analyzers/analyzercontainer.h"
 #include "levelmeter.h"
+#include "themes.h"
 #include "zoomview.h"
 #include "micengine.h"
 #ifdef Q_OS_MACOS
@@ -69,24 +70,9 @@ bool systemAudioAvailable() {
 }  // namespace
 
 void MainWindow::applyTheme(const QString& name) {
-  // Clementine's look comes from Qt's Fusion style and palette: Window
-  // #efefef behind the blocks, Highlight #308cc6 for the blocks themselves.
-  QStyle* fusion = QStyleFactory::create("Fusion");
-  QPalette p = fusion->standardPalette();
-  delete fusion;
-  if (name == "dark") {
-    p.setColor(QPalette::Window, QColor(0x35, 0x35, 0x35));
-    p.setColor(QPalette::WindowText, QColor(0xe6, 0xe6, 0xe6));
-    p.setColor(QPalette::Base, QColor(0x2a, 0x2a, 0x2a));
-    p.setColor(QPalette::AlternateBase, QColor(0x35, 0x35, 0x35));
-    p.setColor(QPalette::Text, QColor(0xe6, 0xe6, 0xe6));
-    p.setColor(QPalette::Button, QColor(0x40, 0x40, 0x40));
-    p.setColor(QPalette::ButtonText, QColor(0xe6, 0xe6, 0xe6));
-    p.setColor(QPalette::Highlight, QColor(0x2a, 0x82, 0xda));
-    p.setColor(QPalette::HighlightedText, Qt::white);
-    p.setColor(QPalette::PlaceholderText, QColor(0x90, 0x90, 0x90));
-  }
-  qApp->setPalette(p);
+  // Classic is Clementine's look: Qt Fusion's palette, Window #efefef behind
+  // the blocks and Highlight #308cc6 for the blocks themselves.
+  qApp->setPalette(Themes::byId(name).palette());
 }
 
 MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
@@ -198,8 +184,12 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   h->addWidget(level_);
 
   theme_ = new QComboBox(bar_);
-  theme_->addItem(tr("Classic"), "classic");
-  theme_->addItem(tr("Dark"), "dark");
+  for (const Theme& t : Themes::all()) {
+    theme_->addItem(t.name(), t.id);
+    // Classic, Dark and Psychedelic first, then the others.
+    if (t.id == "psychedelic") theme_->insertSeparator(theme_->count());
+  }
+  theme_->setMaxVisibleItems(theme_->count() + 1);
   h->addSpacing(8);
   h->addWidget(new QLabel(tr("Colours"), bar_));
   h->addWidget(theme_);
@@ -238,7 +228,8 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   gain_->setValue(qRound(s.value(kGain, 0.0).toDouble()));
   engine_->setGainDb(gain_->value());
   gain_label_->setText(QString("%1%2 dB").arg(gain_->value() > 0 ? "+" : "").arg(gain_->value()));
-  theme_->setCurrentIndex(qMax(0, theme_->findData(s.value(kTheme, "classic"))));
+  setUpColoursMenu();
+  setTheme(Themes::byId(s.value(kTheme, "classic").toString()).id);
   scale_->setCurrentIndex(qMax(0, scale_->findData(s.value(kScale, 1).toInt())));
   zoom_->setZoom(scale_->currentData().toInt());
   bar_->setVisible(!s.value(kBarHidden, false).toBool());
@@ -251,11 +242,8 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
     gain_label_->setText(QString("%1%2 dB").arg(db > 0 ? "+" : "").arg(db));
     QSettings().setValue(kGain, db);
   });
-  connect(theme_, &QComboBox::currentIndexChanged, this, [this] {
-    const QString t = theme_->currentData().toString();
-    QSettings().setValue(kTheme, t);
-    applyTheme(t);
-  });
+  connect(theme_, &QComboBox::currentIndexChanged, this,
+          [this] { setTheme(theme_->currentData().toString()); });
   connect(scale_, &QComboBox::currentIndexChanged, this, [this] {
     QSettings().setValue(kScale, scale_->currentData().toInt());
     zoom_->setZoom(scale_->currentData().toInt());
@@ -520,4 +508,44 @@ void MainWindow::showAbout() {
          "by Gustavo L Conte.</p>"
          "<p>Licensed under the GNU GPL, version 3 or later.</p>")
           .arg(QApplication::applicationVersion()));
+}
+
+void MainWindow::setUpColoursMenu() {
+  // ZoomView has taken the container's menus as its own children.
+  const QString label =
+      QCoreApplication::translate("AnalyzerContainer", "Use Psychedelic Colors");
+  for (QMenu* m : zoom_->findChildren<QMenu*>()) {
+    for (QAction* a : m->actions()) {
+      if (a->text() != label) continue;
+      psychedelic_ = a;
+      QMenu* colours = new QMenu(tr("Colours"), m);
+      QActionGroup* group = new QActionGroup(colours);
+      for (const Theme& t : Themes::all()) {
+        QAction* ta = colours->addAction(t.name());
+        ta->setCheckable(true);
+        ta->setData(t.id);
+        group->addAction(ta);
+        theme_actions_ << ta;
+        const QString id = t.id;
+        connect(ta, &QAction::triggered, this, [this, id] { setTheme(id); });
+        if (t.id == "psychedelic") colours->addSeparator();
+      }
+      m->insertMenu(a, colours);
+      a->setVisible(false);
+      return;
+    }
+  }
+}
+
+void MainWindow::setTheme(const QString& id) {
+  const Theme& theme = Themes::byId(id);
+  QSettings().setValue(kTheme, theme.id);
+  applyTheme(theme.id);
+  if (psychedelic_ && psychedelic_->isChecked() != theme.psychedelic)
+    psychedelic_->trigger();  // the container saves it; the Touch Bar follows
+  {
+    QSignalBlocker b(theme_);
+    theme_->setCurrentIndex(qMax(0, theme_->findData(theme.id)));
+  }
+  for (QAction* a : theme_actions_) a->setChecked(a->data().toString() == theme.id);
 }

@@ -43,6 +43,12 @@ class MainWindow : public QMainWindow {
   void setStatus(const QString& text);
   void toggleFullScreen();
   void toggleBar();
+  // Picks a colour theme: the palette, and Clementine's psychedelic colours
+  // for the Psychedelic theme. Keeps the Colours list and menu in step.
+  void setTheme(const QString& id);
+  // Moves Clementine's "Use Psychedelic Colors" out of the right-click menu
+  // (it's a theme now) and puts a Colours submenu there instead.
+  void setUpColoursMenu();
   void togglePause();
   void setOnTop(bool on);
   void showAbout();
@@ -61,6 +67,8 @@ class MainWindow : public QMainWindow {
   QAction* on_top_;
   QAction* hide_bar_;
   QAction* pause_;
+  QAction* psychedelic_ = nullptr;  // the container's, hidden
+  QList<QAction*> theme_actions_;
   QCheckBox* on_top_box_;
   QTimer* level_timer_;
   bool populating_ = false;
