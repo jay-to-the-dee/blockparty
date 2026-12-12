@@ -184,6 +184,9 @@ jobs:
         with:
           files: Blockparty-macOS.dmg
           body_path: release-notes.md
+          # v0.1.0-beta -> "Blockparty 0.1.0 beta", a pre-release
+          name: Blockparty ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
   linux:
     name: Linux (compile check)
