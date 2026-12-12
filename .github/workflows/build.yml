@@ -127,8 +127,6 @@ jobs:
           }
           run default-30 30 X=1
           run default-60 60 X=1
-          run gl-30 30 BLOCKPARTY_GL_VIEWPORT=1
-          run gl-60 60 BLOCKPARTY_GL_VIEWPORT=1
           awk '/Call graph:/{f=1} f' sample-perf.txt | sed -n '1,150p' | cut -c1-170
 
       - uses: actions/upload-artifact@v4

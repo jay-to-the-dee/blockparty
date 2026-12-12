@@ -1,8 +1,6 @@
 // Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #include "zoomview.h"
 
-#include <QOpenGLWidget>
-
 #include <QCoreApplication>
 #include <QGraphicsProxyWidget>
 #include <QGraphicsScene>
@@ -13,8 +11,6 @@
 
 ZoomView::ZoomView(QWidget* inner, QWidget* parent) : QGraphicsView(parent), inner_(inner) {
   setScene(new QGraphicsScene(this));
-  // Experiment: let the GPU composite the view (BLOCKPARTY_GL_VIEWPORT=1).
-  if (qEnvironmentVariableIntValue("BLOCKPARTY_GL_VIEWPORT")) setViewport(new QOpenGLWidget);
   // Qt pulls the popups of a widget in a scene into the scene as well, where
   // they would be magnified and fight over the mouse. Owned by this view,
   // the widget's menus stay real popup windows.
