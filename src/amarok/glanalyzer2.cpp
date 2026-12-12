@@ -41,7 +41,7 @@ void GLAnalyzer2::loadTextures() {
 // A 960 px canvas shows the high-resolution textures' detail without costing
 // much.
 GLAnalyzer2::GLAnalyzer2(QWidget* parent) : GLBase(parent, 960) {
-  const QImage dot = GlPort::texture("dot");
+  const QImage dot = GlPort::texture("dot-hd");
   loadTextures();
   green_ = GlPort::tinted(dot, {0.0f, 1.0f, 0.0f, 1.0f});
   red_ = GlPort::tinted(dot, {1.0f, 0.0f, 0.0f, 1.0f});

@@ -62,6 +62,7 @@ qt_add_resources(blockparty "amarok_data"
   FILES data/amarok/dot.png data/amarok/wirl1.png data/amarok/wirl2.png
         data/amarok/wirl1-hd.png data/amarok/wirl2-hd.png
         data/amarok/wirl1-redrawn.png data/amarok/wirl2-redrawn.png
+        data/amarok/ball-hd.png data/amarok/grid-hd.png data/amarok/dot-hd.png
         data/amarok/ball.png data/amarok/grid.png
 )
 

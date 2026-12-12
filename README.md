@@ -105,6 +105,12 @@ Two additions that Amarok 1.4 didn't have:
     upscaled 4× to 512 px with the `4x_foolhardy_Remacri` ESRGAN model (RGB
     through the model, alpha with Lanczos).
   - **Amarok Original**: the 128 px textures as they were.
+- **Sharper balls and grid.** `tools/make-amarok-textures.py` redraws
+  Amarok's other small textures from the shapes measured in them: the ball
+  (32 → 128 px), Bouncing Balls' grid (64 → 256 px) and Swirls' glowing dot
+  (32 → 128 px). Shrunk back down they match the originals; at full size the
+  edges stay sharp. The grid is also drawn in true perspective now, so its
+  lines stay straight.
 
 Also from Strawberry (Clementine's Qt 6 fork): **WaveRubber (Strawberry)**,
 Gustavo L Conte's waveform analyzer (`src/strawberry/`), the raw waveform
@@ -153,10 +159,10 @@ Test options: `--list-devices`, `--device <text>` (or `--device system`),
 
 ### Mac
 
-GitHub Actions builds a universal (Apple Silicon + Intel) `.dmg` on every
-push: open the latest run under **Actions → build** and download
-**Blockparty-macOS.dmg** (the disk image itself, not zipped). Tagging `v*` also attaches it to a release. Needs macOS
-12 or later.
+Download **Blockparty-macOS.dmg** from the **Releases** page: a universal
+(Apple Silicon + Intel) build for macOS 12 or later. GitHub Actions builds it
+on every push; each build of `main` replaces the **Latest build** pre-release,
+and tagging `v*` makes a versioned release.
 
 The app is signed ad hoc, not notarized, so after copying it to Applications
 clear the download flags once, in Terminal:

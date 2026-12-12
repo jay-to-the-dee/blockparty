@@ -78,8 +78,8 @@ struct GLAnalyzer3::Paddle {
 };
 
 GLAnalyzer3::GLAnalyzer3(QWidget* parent) : GLBase(parent, 960) {
-  ballTexture_ = GlPort::texture("ball");
-  gridTexture_ = GlPort::texture("grid");
+  ballTexture_ = GlPort::texture("ball-hd");
+  gridTexture_ = GlPort::texture("grid-hd");
   leftPaddle = new Paddle(-1.0);
   rightPaddle = new Paddle(1.0);
   for (int i = 0; i < NUMBER_OF_BALLS; i++) balls.push_back(new Ball());

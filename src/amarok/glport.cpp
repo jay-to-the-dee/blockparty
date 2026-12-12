@@ -102,7 +102,10 @@ void Canvas::polygon(const std::vector<QVector3D>& v, const Rgba& c, Blend blend
 void Canvas::shadedQuad(const QVector3D& a0, const QVector3D& a1, const Rgba& c0,
                         const QVector3D& b0, const QVector3D& b1, const Rgba& c1, Blend blend,
                         int strips) {
-  // Overlap the strips by a hair so no seams show between them.
+  // Overlap the strips by a hair so no seams show between them, and leave
+  // their edges unantialiased: antialiased, every seam would show.
+  const bool aa = painter_.testRenderHint(QPainter::Antialiasing);
+  painter_.setRenderHint(QPainter::Antialiasing, false);
   for (int i = 0; i < strips; ++i) {
     const float t0 = float(i) / strips, t1 = float(i + 1) / strips;
     const float o = i + 1 < strips ? 0.02f / strips : 0;
@@ -110,6 +113,7 @@ void Canvas::shadedQuad(const QVector3D& a0, const QVector3D& a1, const Rgba& c0
     const QVector3D q0 = a0 + (b0 - a0) * (t1 + o), q1 = a1 + (b1 - a1) * (t1 + o);
     polygon({p0, p1, q1, q0}, Rgba::lerp(c0, c1, (t0 + t1) / 2), blend);
   }
+  painter_.setRenderHint(QPainter::Antialiasing, aa);
 }
 
 void Canvas::line(const QVector3D& a, const QVector3D& b, const Rgba& c) {
@@ -144,6 +148,10 @@ void Canvas::texturedQuad(const QImage& img, const QVector3D& tl, const QVector3
 void Canvas::texturedQuadStrips(const QImage& img, const QVector3D& tl, const QVector3D& tr,
                                 const QVector3D& br, const QVector3D& bl, Blend blend,
                                 int strips) {
+  // As in shadedQuad: antialiased strip edges would show as seams (doubled up
+  // where additive strips meet).
+  const bool aa = painter_.testRenderHint(QPainter::Antialiasing);
+  painter_.setRenderHint(QPainter::Antialiasing, false);
   const int h = img.height();
   for (int i = 0; i < strips; ++i) {
     const int r0 = i * h / strips, r1 = (i + 1) * h / strips;
@@ -151,8 +159,9 @@ void Canvas::texturedQuadStrips(const QImage& img, const QVector3D& tl, const QV
     const float t0 = float(r0) / h, t1 = float(r1) / h;
     // Texture coordinates are linear in model space along the quad's edges.
     texturedQuad(img.copy(0, r0, img.width(), r1 - r0), tl + (bl - tl) * t0,
-                 tr + (br - tr) * t0, tr + (br - tr) * t1, tl + (bl - tl) * t1, blend, 1, false);
+                 tr + (br - tr) * t0, tr + (br - tr) * t1, tl + (bl - tl) * t1, blend, 1, true);
   }
+  painter_.setRenderHint(QPainter::Antialiasing, aa);
 }
 
 void Canvas::image(const QImage& img, const QTransform& to_canvas, Blend blend,
