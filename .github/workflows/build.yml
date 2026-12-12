@@ -192,18 +192,19 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(Blockparty VERSION ([0-9.]+)').Matches[0].Groups[1].Value
-          Compress-Archive -Path deploy\* -DestinationPath Blockparty-Windows.zip
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DSourceDir=..\deploy" windows\blockparty.iss
-          Get-Item Blockparty-Windows.zip, Blockparty-Windows-Setup.exe
+          Get-Item Blockparty-Windows-Setup.exe
 
       - uses: actions/upload-artifact@v7
         with:
           path: Blockparty-Windows-Setup.exe
           archive: false
-      - uses: actions/upload-artifact@v7
+      # The portable folder; the Publish job zips it (a .zip artifact would
+      # be unpacked on download).
+      - uses: actions/upload-artifact@v4
         with:
-          path: Blockparty-Windows.zip
-          archive: false
+          name: windows-portable
+          path: deploy
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -255,10 +256,14 @@ jobs:
           path: dist
           merge-multiple: true
           pattern: Blockparty-*
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-portable
+          path: windows-portable
+      - run: cd windows-portable && zip -qr9 ../dist/Blockparty-Windows.zip . && ls -la ../dist
 
       - name: Release notes
         run: |
-          ls -la dist
           cat > release-notes.md <<'NOTES'
           | | Download |
           |---|---|

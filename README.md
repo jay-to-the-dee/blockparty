@@ -127,9 +127,9 @@ Test options: `--list-devices`, `--device <text>` (or `--device system`),
 ### Mac
 
 Download **Blockparty-macOS.dmg** from the **Releases** page: a universal
-(Apple Silicon + Intel) build for macOS 12 or later. GitHub Actions builds it
-on every push; each build of `main` replaces the **Latest build** pre-release,
-and tagging `v*` makes a versioned release.
+(Apple Silicon + Intel) build for macOS 12 or later. GitHub Actions builds all
+three platforms on every push; each build of `main` replaces the **Latest
+build** pre-release, and tagging `v*` makes a versioned release.
 
 The app is signed ad hoc, not notarized, so after copying it to Applications
 clear the download flags once, in Terminal:
@@ -162,13 +162,38 @@ time, macOS asks to allow system audio recording. If the meter stays empty,
 turn Blockparty on under *Privacy & Security → Screen & System Audio
 Recording* (in its *System Audio Recording Only* section).
 
+### Windows
+
+Download **Blockparty-Windows-Setup.exe** (installer: Start menu entry,
+uninstaller, no admin rights needed) or **Blockparty-Windows.zip** (portable:
+unzip anywhere and run `Blockparty.exe`) from the **Releases** page. Windows
+10 (1809 or later) or 11, 64-bit. It isn't signed yet, so SmartScreen may
+say *Windows protected your PC*: click **More info → Run anyway**.
+
+**System audio (what's playing)** captures the default output with WASAPI
+loopback (`src/winsystemaudio.cpp`): no extra drivers or permissions, and it
+follows the default device when that changes.
+
 ### Linux
 
-`tools/build-linux.sh` builds it with CMake and Ninja against Qt 6.8 or later
-(with Qt Multimedia) and adds **Blockparty** to your app menu. It uses your
-distribution's Qt (on Ubuntu: `qt6-base-dev qt6-multimedia-dev`), or set
-`QT_PREFIX` to another one, for example a Qt installed with aqtinstall:
-`QT_PREFIX=~/Qt/6.8.3/gcc_64 tools/build-linux.sh`.
+Download **Blockparty-Linux-x86_64.AppImage** from the **Releases** page,
+make it executable and run it:
+
+```
+chmod +x Blockparty-Linux-x86_64.AppImage
+./Blockparty-Linux-x86_64.AppImage
+```
+
+It carries its own Qt (X11 and Wayland) and runs on most distributions from
+Ubuntu 22.04 on, without `libfuse2`. *System audio* needs PipeWire's
+`pw-loopback` (the `pipewire-bin` package on Debian and Ubuntu).
+
+To build it yourself, `tools/build-linux.sh` builds with CMake and Ninja
+against Qt 6.8 or later (with Qt Multimedia) and adds **Blockparty** to your
+app menu. It uses your distribution's Qt (on Ubuntu: `qt6-base-dev
+qt6-multimedia-dev`), or set `QT_PREFIX` to another one, for example a Qt
+installed with aqtinstall: `QT_PREFIX=~/Qt/6.8.3/gcc_64 tools/build-linux.sh`.
+Then `tools/make-appimage.sh` (same `QT_PREFIX`) packs it into an AppImage.
 
 ## Icon
 
