@@ -1,4 +1,4 @@
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 //
 // System audio capture with Core Audio process taps (macOS 14.2+):
 //   1. a CATapDescription for a stereo mixdown of every process's output;
@@ -136,7 +136,7 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error,
 
     CATapDescription* desc =
         [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:@[]];
-    desc.name = @"Mic Analyzer";
+    desc.name = @"Blockparty";
     desc.privateTap = YES;
     desc.muteBehavior = CATapUnmuted;
 
@@ -155,7 +155,7 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error,
     const bool interleaved = !(asbd.mFormatFlags & kAudioFormatFlagIsNonInterleaved);
 
     NSDictionary* agg = @{
-      @kAudioAggregateDeviceNameKey : @"Mic Analyzer System Audio",
+      @kAudioAggregateDeviceNameKey : @"Blockparty System Audio",
       @kAudioAggregateDeviceUIDKey : [NSUUID UUID].UUIDString,
       @kAudioAggregateDeviceMainSubDeviceKey : output_uid,
       @kAudioAggregateDeviceIsPrivateKey : @YES,
@@ -173,9 +173,9 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error,
     engine->beginExternal(QCoreApplication::translate("MacSystemAudio", "System audio"),
                           int(asbd.mSampleRate));
 
-    d->queue = dispatch_queue_create("io.github.jay-to-the-dee.micanalyzer.systemaudio",
+    d->queue = dispatch_queue_create("io.github.jay-to-the-dee.blockparty.systemaudio",
                                      DISPATCH_QUEUE_SERIAL);
-    d->control = dispatch_queue_create("io.github.jay-to-the-dee.micanalyzer.control",
+    d->control = dispatch_queue_create("io.github.jay-to-the-dee.blockparty.control",
                                        DISPATCH_QUEUE_SERIAL);
 
     // Registering the IO callback and starting the device both wait in

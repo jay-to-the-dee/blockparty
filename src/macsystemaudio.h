@@ -1,6 +1,6 @@
 // MacSystemAudio: "what's playing" on macOS 14.2+, via a Core Audio process
 // tap of every process's output, read through a private aggregate device.
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #pragma once
 
 #include <QString>

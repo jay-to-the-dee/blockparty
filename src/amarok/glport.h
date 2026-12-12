@@ -1,4 +1,4 @@
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 //
 // Just enough of the fixed-function OpenGL pipeline for the three Amarok 1.4
 // OpenGL analyzers to run on QPainter: model-view and projection matrices,

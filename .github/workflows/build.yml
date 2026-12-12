@@ -35,44 +35,44 @@ jobs:
       - name: Bundle Qt, sign ad hoc, check
         run: |
           set -euo pipefail
-          APP="build/Mic Analyzer.app"
+          APP="build/Blockparty.app"
           macdeployqt "$APP" -always-overwrite
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           plutil -p "$APP/Contents/Info.plist" | grep NSMicrophoneUsageDescription
           plutil -p "$APP/Contents/Info.plist" | grep NSAudioCaptureUsageDescription
-          lipo -info "$APP/Contents/MacOS/Mic Analyzer"
+          lipo -info "$APP/Contents/MacOS/Blockparty"
           ls "$APP/Contents/PlugIns/multimedia"
-          QT_QPA_PLATFORM=offscreen perl -e 'alarm 60; exec @ARGV' "$APP/Contents/MacOS/Mic Analyzer" --list-devices || true
+          QT_QPA_PLATFORM=offscreen perl -e 'alarm 60; exec @ARGV' "$APP/Contents/MacOS/Blockparty" --list-devices || true
 
       - name: Make .dmg
         run: |
           mkdir dmg
-          cp -R "build/Mic Analyzer.app" dmg/
+          cp -R "build/Blockparty.app" dmg/
           ln -s /Applications dmg/Applications
           # hdiutil sometimes fails with "Resource busy" on hosted runners: retry.
           for i in 1 2 3 4 5; do
-            hdiutil create -volname "Mic Analyzer" -srcfolder dmg -ov -format UDZO MicAnalyzer-macOS.dmg && break
+            hdiutil create -volname "Blockparty" -srcfolder dmg -ov -format UDZO Blockparty-macOS.dmg && break
             echo "hdiutil failed (attempt $i), retrying"; sleep $((i * 5))
           done
-          test -f MicAnalyzer-macOS.dmg
+          test -f Blockparty-macOS.dmg
 
       # Uploaded as the .dmg itself, not zipped (one file, archive: false).
       - uses: actions/upload-artifact@v7
         with:
-          path: MicAnalyzer-macOS.dmg
+          path: Blockparty-macOS.dmg
           archive: false
 
       - name: Smoke test (real GUI launch)
         continue-on-error: true
         run: |
-          APP="build/Mic Analyzer.app"
+          APP="build/Blockparty.app"
           # Both halves of the universal binary must start (Intel via Rosetta).
           for a in arm64 x86_64; do
-            perl -e 'alarm 120; exec @ARGV' arch -$a "$APP/Contents/MacOS/Mic Analyzer" --version
+            perl -e 'alarm 120; exec @ARGV' arch -$a "$APP/Contents/MacOS/Blockparty" --version
           done
           QT_DEBUG_PLUGINS=1 QT_LOGGING_RULES="qt.multimedia*=true;qt.permissions*=true;qt.qpa.*=true" \
-            "$APP/Contents/MacOS/Mic Analyzer" --grab "$PWD/smoke.png" --after 4000 \
+            "$APP/Contents/MacOS/Blockparty" --grab "$PWD/smoke.png" --after 4000 \
               --grab-touchbar "$PWD/smoke-touchbar.png" > smoke.log 2>&1 &
           PID=$!
           for i in $(seq 1 40); do kill -0 $PID 2>/dev/null || break; sleep 1; done
@@ -94,7 +94,7 @@ jobs:
           # The runner can't grant the system-audio permission, so this checks
           # that choosing System audio leaves the app responsive; if it hangs,
           # sample it to see where.
-          QT_QPA_PLATFORM=offscreen "build/Mic Analyzer.app/Contents/MacOS/Mic Analyzer" --device system \
+          QT_QPA_PLATFORM=offscreen "build/Blockparty.app/Contents/MacOS/Blockparty" --device system \
             --grab "$PWD/smoke-system.png" --after 3000 > smoke-system.log 2>&1 &
           PID=$!
           for i in $(seq 1 25); do kill -0 $PID 2>/dev/null || break; sleep 1; done
@@ -125,7 +125,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: MicAnalyzer-macOS.dmg
+          files: Blockparty-macOS.dmg
 
   linux:
     name: Linux (compile check)
@@ -139,4 +139,4 @@ jobs:
           modules: qtmultimedia
           cache: true
       - run: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
-      - run: QT_QPA_PLATFORM=offscreen ./build/mic-analyzer --version
+      - run: QT_QPA_PLATFORM=offscreen ./build/blockparty --version

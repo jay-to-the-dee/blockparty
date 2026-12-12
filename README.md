@@ -1,8 +1,9 @@
-# Mic Analyzer
+# Blockparty
 
 Clementine's **block analyzer** (the blue spectrum display from Amarok 1.4 /
-Clementine), driven by a live microphone or by system audio instead of the
-music player.
+Clementine) and its companions, driven by a live microphone or by system audio
+instead of the music player. (It was called Mic Analyzer until it outgrew the
+mic; it carries over Mic Analyzer's settings on first launch.)
 
 ## Web prototype: `web/index.html`
 
@@ -48,7 +49,7 @@ The native app. `src/analyzers/` holds Clementine's analyzer sources
 [clementine-player/Clementine](https://github.com/clementine-player/Clementine)
 commit `8faaadb8264c75daddcb4bd88372f5da2c99b5bd`, and `data/` holds the two
 Rainbow analyzer images. The one local change: `analyzercontainer.cpp` gains
-three includes and three `AddAnalyzerType` lines (marked "Mic Analyzer") to
+three includes and three `AddAnalyzerType` lines (marked "Blockparty") to
 add the Amarok OpenGL analyzers below to the menu. Small headers in `src/shim/`
 stand in for the parts of Clementine they include, and `src/micengine.cpp`
 replaces the GStreamer engine: it captures from a live input in whatever
@@ -125,7 +126,7 @@ differ.
 On a Mac with a Touch Bar, the analyzer you've chosen is mirrored on it as
 well, 10 rows of blocks on black:
 
-- **While Mic Analyzer is the active app**, its Touch Bar is the analyzer.
+- **While Blockparty is the active app**, its Touch Bar is the analyzer.
   This uses the public NSTouchBar API, as
   [touchbar_nyancat](https://github.com/avatsaev/touchbar_nyancat) does.
 - **While another app is in front** (Spotify, say), tap the little analyzer
@@ -143,7 +144,7 @@ runs a second, never-shown copy of the analyzer and steps it one frame per
 image; `src/mactouchbar.mm` puts the images on the Touch Bar.
 
 With H to hide the bar and On top ticked, it's a small floating analyzer.
-On the Mac the same commands are in the *View* menu, and *Mic Analyzer →
+On the Mac the same commands are in the *View* menu, and *Blockparty →
 About* credits where the analyzers came from.
 
 Test options: `--list-devices`, `--device <text>` (or `--device system`),
@@ -154,14 +155,14 @@ Test options: `--list-devices`, `--device <text>` (or `--device system`),
 
 GitHub Actions builds a universal (Apple Silicon + Intel) `.dmg` on every
 push: open the latest run under **Actions → build** and download
-**MicAnalyzer-macOS.dmg** (the disk image itself, not zipped). Tagging `v*` also attaches it to a release. Needs macOS
+**Blockparty-macOS.dmg** (the disk image itself, not zipped). Tagging `v*` also attaches it to a release. Needs macOS
 12 or later.
 
 The app is signed ad hoc, not notarized, so after copying it to Applications
 clear the download flags once, in Terminal:
 
 ```
-xattr -cr "/Applications/Mic Analyzer.app"
+xattr -cr "/Applications/Blockparty.app"
 ```
 
 (*Privacy & Security → Open Anyway* is not enough: on an Intel MacBook Pro
@@ -173,13 +174,13 @@ step and may ask for the microphone again.
 **System audio (what's playing)** is in the Input list on macOS 14.2 or later.
 It taps every app's output with Core Audio (no BlackHole needed). The first
 time, macOS asks to allow system audio recording. If the meter stays empty,
-turn Mic Analyzer on under *Privacy & Security → Screen & System Audio
+turn Blockparty on under *Privacy & Security → Screen & System Audio
 Recording* (in its *System Audio Recording Only* section).
 
 ### Linux
 
 `tools/build-linux.sh` builds against Qt 6.8.3 installed with aqtinstall
-in `~/build/mic-analyzer-tools` (no root needed) and adds **Mic Analyzer** to
+in `~/build/blockparty-tools` (no root needed) and adds **Blockparty** to
 the app menu.
 
 ## Icon

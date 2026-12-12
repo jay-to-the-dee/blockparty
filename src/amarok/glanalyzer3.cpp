@@ -1,5 +1,5 @@
 // Copyright 2004, Enrico Ros (Amarok 1.4, GLAnalyzer3)
-// Copyright 2026, Mic Analyzer contributors: QPainter port.
+// Copyright 2026, Blockparty contributors: QPainter port.
 // GPL-2.0-or-later (original), used here under GPL-3.0-or-later.
 //
 // Ported from Amarok 1.4.10 src/analyzers/glanalyzer3.cpp. Its motion runs

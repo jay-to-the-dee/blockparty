@@ -1,5 +1,5 @@
-// Mic Analyzer: Clementine's spectrum analyzers driven by a live input.
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Blockparty: Clementine's spectrum analyzers driven by a live input.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #include <QApplication>
 #include <memory>
 #include <QIcon>
@@ -18,23 +18,31 @@ int main(int argc, char* argv[]) {
   QSettings::setDefaultFormat(QSettings::NativeFormat);
 
   QApplication app(argc, argv);
-  QApplication::setOrganizationName("MicAnalyzer");
-  QApplication::setApplicationName("Mic Analyzer");
+  QApplication::setOrganizationName("Blockparty");
+  QApplication::setApplicationName("Blockparty");
+  {
+    // Blockparty was called Mic Analyzer: bring its settings over once.
+    QSettings now;
+    if (now.allKeys().isEmpty()) {
+      QSettings old("MicAnalyzer", "Mic Analyzer");
+      for (const QString& k : old.allKeys()) now.setValue(k, old.value(k));
+    }
+  }
   QApplication::setApplicationVersion(APP_VERSION);
   QApplication::setStyle(QStyleFactory::create("Fusion"));
 #ifndef Q_OS_MACOS  // macOS uses the bundle's icon
   {
     QIcon icon;
-    icon.addFile(":/mic-analyzer-32.png");
-    icon.addFile(":/mic-analyzer-256.png");
+    icon.addFile(":/blockparty-32.png");
+    icon.addFile(":/blockparty-256.png");
     QApplication::setWindowIcon(icon);
-    // Wayland shows the icon of the matching mic-analyzer.desktop entry.
-    QGuiApplication::setDesktopFileName("mic-analyzer");
+    // Wayland shows the icon of the matching blockparty.desktop entry.
+    QGuiApplication::setDesktopFileName("blockparty");
   }
 #endif
 
   QCommandLineParser cli;
-  cli.setApplicationDescription("Clementine's spectrum analyzers, live from your microphone.");
+  cli.setApplicationDescription("Clementine's and Amarok's analyzers, live from any audio input or from what's playing.");
   cli.addHelpOption();
   cli.addVersionOption();
   QCommandLineOption list({"l", "list-devices"}, "List audio inputs and exit.");

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the Mic Analyzer icon: Clementine's block analyzer on a dark,
-macOS-style rounded square. Writes icons/mic-analyzer.png (1024 px),
-icons/mic-analyzer-256.png, -32.png and the macOS .iconset PNGs (CMake
+"""Draws the Blockparty icon: Clementine's block analyzer on a dark,
+macOS-style rounded square. Writes icons/blockparty.png (1024 px),
+icons/blockparty-256.png, -32.png and the macOS .iconset PNGs (CMake
 turns the iconset into an .icns with iconutil).
 
     python3 tools/make-icon.py          (needs Pillow)
@@ -104,7 +104,7 @@ def small(px):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    iconset = OUT / "MicAnalyzer.iconset"
+    iconset = OUT / "Blockparty.iconset"
     iconset.mkdir(exist_ok=True)
     cache = {}
 
@@ -116,9 +116,9 @@ def main():
     for base in (16, 32, 128, 256, 512):
         get(base).save(iconset / f"icon_{base}x{base}.png")
         get(base * 2).save(iconset / f"icon_{base}x{base}@2x.png")
-    get(1024).save(OUT / "mic-analyzer.png")
-    get(256).save(OUT / "mic-analyzer-256.png")
-    get(32).save(OUT / "mic-analyzer-32.png")
+    get(1024).save(OUT / "blockparty.png")
+    get(256).save(OUT / "blockparty-256.png")
+    get(32).save(OUT / "blockparty-32.png")
 
 
 if __name__ == "__main__":

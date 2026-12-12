@@ -1,4 +1,4 @@
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #include "mainwindow.h"
 
 #include <QAction>
@@ -56,7 +56,7 @@ const char* kTouchBar = "window/touchBar";
 // its input list, so "System audio" runs a pw-loopback that turns the
 // default output's monitor into an ordinary input with this name.
 const QByteArray kSystemId = "__system_audio__";
-const QString kSystemSourceName = "System audio (Mic Analyzer)";
+const QString kSystemSourceName = "System audio (Blockparty)";
 
 bool systemAudioAvailable() {
 #if defined(Q_OS_LINUX)
@@ -80,7 +80,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
       engine_(engine),
       analyzer_(nullptr),
       level_timer_(new QTimer(this)) {
-  setWindowTitle(tr("Mic Analyzer"));
+  setWindowTitle(tr("Blockparty"));
   QSettings s;
 
   QWidget* central = new QWidget(this);
@@ -100,7 +100,7 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   on_top_->setShortcut(QKeySequence(Qt::Key_T));
   connect(on_top_, &QAction::toggled, this, &MainWindow::setOnTop);
   analyzer_->SetActions(on_top_);
-  QAction* about = new QAction(tr("About Mic Analyzer"), this);
+  QAction* about = new QAction(tr("About Blockparty"), this);
   about->setMenuRole(QAction::AboutRole);  // macOS: the application menu
   connect(about, &QAction::triggered, this, &MainWindow::showAbout);
   analyzer_->SetActions(about);
@@ -382,7 +382,7 @@ void MainWindow::startSystemAudio() {
         self->setStatus(message);
         self->populateInputs();
       }))
-    setStatus(tr("System audio · if nothing moves, allow Mic Analyzer in Privacy & Security → "
+    setStatus(tr("System audio · if nothing moves, allow Blockparty in Privacy & Security → "
                  "Screen & System Audio Recording"));
   else
     setStatus(err);
@@ -407,9 +407,9 @@ void MainWindow::startSystemAudio() {
     loopback_ = new QProcess(this);
     loopback_->setProgram("pw-loopback");
     loopback_->setArguments({
-        "--capture-props=stream.capture.sink=true node.name=mic-analyzer-capture "
-        "node.description=\"Mic Analyzer capture\"",
-        "--playback-props=media.class=Audio/Source node.name=mic-analyzer-system "
+        "--capture-props=stream.capture.sink=true node.name=blockparty-capture "
+        "node.description=\"Blockparty capture\"",
+        "--playback-props=media.class=Audio/Source node.name=blockparty-system "
         "priority.session=0 node.description=\"" + kSystemSourceName + "\"",
     });
     loopback_->setProcessChannelMode(QProcess::ForwardedChannels);
@@ -491,8 +491,8 @@ void MainWindow::closeEvent(QCloseEvent* e) {
 
 void MainWindow::showAbout() {
   QMessageBox::about(
-      this, tr("About Mic Analyzer"),
-      tr("<h3>Mic Analyzer %1</h3>"
+      this, tr("About Blockparty"),
+      tr("<h3>Blockparty %1</h3>"
          "<p>Clementine's spectrum analyzers, fed by a live microphone or "
          "system audio.</p>"
          "<p>The analyzers began in <b>Amarok 1.4</b>, the KDE music player, "

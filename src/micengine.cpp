@@ -1,4 +1,4 @@
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #include "micengine.h"
 
 #include <QAudioSource>

@@ -1,4 +1,4 @@
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 //
 // The Touch Bar mirror. Each frame the TouchBarAnalyzer draws the analyzer
 // at the size of whichever Touch Bar view is on screen, and the image goes
@@ -17,12 +17,12 @@
 
 // Private API, as used by Pock, MTMR and touch-baer. Every call is checked
 // with respondsToSelector: or dlsym first.
-@interface NSTouchBarItem (MicAnalyzerPrivate)
+@interface NSTouchBarItem (BlockpartyPrivate)
 + (void)addSystemTrayItem:(NSTouchBarItem*)item;
 + (void)removeSystemTrayItem:(NSTouchBarItem*)item;
 @end
 
-@interface NSTouchBar (MicAnalyzerPrivate)
+@interface NSTouchBar (BlockpartyPrivate)
 + (void)presentSystemModalTouchBar:(NSTouchBar*)touchBar
           systemTrayItemIdentifier:(NSTouchBarItemIdentifier)identifier;  // 10.14+
 + (void)presentSystemModalFunctionBar:(NSTouchBar*)touchBar
@@ -32,8 +32,8 @@
 @end
 
 namespace {
-NSTouchBarItemIdentifier const kAnalyzerItem = @"io.github.jay-to-the-dee.micanalyzer.analyzer";
-NSTouchBarItemIdentifier const kStripItem = @"io.github.jay-to-the-dee.micanalyzer.strip";
+NSTouchBarItemIdentifier const kAnalyzerItem = @"io.github.jay-to-the-dee.blockparty.analyzer";
+NSTouchBarItemIdentifier const kStripItem = @"io.github.jay-to-the-dee.blockparty.strip";
 
 using SetPresenceFn = void (*)(NSTouchBarItemIdentifier, BOOL);
 using ShowsCloseBoxFn = void (*)(BOOL);

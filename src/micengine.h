@@ -7,7 +7,7 @@
 // frame to stereo int16 (applying gain), and keeps the newest frames in a
 // ring buffer.
 //
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #pragma once
 
 #include <QAudioDevice>

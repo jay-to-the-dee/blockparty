@@ -1,5 +1,5 @@
 // Copyright 2004, Adam Pigg <adam@piggz.co.uk> (Amarok 1.4, GLAnalyzer)
-// Copyright 2026, Mic Analyzer contributors: QPainter port.
+// Copyright 2026, Blockparty contributors: QPainter port.
 // GPL-2.0-or-later (original), used here under GPL-3.0-or-later.
 #pragma once
 
@@ -19,7 +19,7 @@ class GLAnalyzer : public GLBase {
  protected:
   void resized(const QSize& px) override;
   void frame(const Analyzer::Scope& s) override;
-  // Mic Analyzer addition: drag with the left button to turn the scene; it
+  // Blockparty addition: drag with the left button to turn the scene; it
   // carries on turning from there when let go. A click without a drag still
   // reaches the container (menu, double-click for full screen).
   void mousePressEvent(QMouseEvent* e) override;

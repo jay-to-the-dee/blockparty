@@ -35,11 +35,11 @@
 #include "rainbowanalyzer.h"
 #include "sonogram.h"
 #include "turbine.h"
-// Mic Analyzer: Amarok 1.4's OpenGL analyzers, ported to QPainter.
+// Blockparty: Amarok 1.4's OpenGL analyzers, ported to QPainter.
 #include "amarok/glanalyzer.h"
 #include "amarok/glanalyzer2.h"
 #include "amarok/glanalyzer3.h"
-// Mic Analyzer: Strawberry's WaveRubber.
+// Blockparty: Strawberry's WaveRubber.
 #include "strawberry/waverubberanalyzer.h"
 
 const char* AnalyzerContainer::kSettingsGroup = "Analyzer";
@@ -83,10 +83,10 @@ AnalyzerContainer::AnalyzerContainer(QWidget* parent)
   AddAnalyzerType<BoomAnalyzer>();
   AddAnalyzerType<Sonogram>();
   AddAnalyzerType<TurbineAnalyzer>();
-  AddAnalyzerType<GLAnalyzer>();   // Mic Analyzer: from Amarok 1.4
-  AddAnalyzerType<GLAnalyzer2>();  // Mic Analyzer: from Amarok 1.4
-  AddAnalyzerType<GLAnalyzer3>();  // Mic Analyzer: from Amarok 1.4
-  AddAnalyzerType<WaveRubberAnalyzer>();  // Mic Analyzer: from Strawberry
+  AddAnalyzerType<GLAnalyzer>();   // Blockparty: from Amarok 1.4
+  AddAnalyzerType<GLAnalyzer2>();  // Blockparty: from Amarok 1.4
+  AddAnalyzerType<GLAnalyzer3>();  // Blockparty: from Amarok 1.4
+  AddAnalyzerType<WaveRubberAnalyzer>();  // Blockparty: from Strawberry
   AddAnalyzerType<Rainbow::NyanCatAnalyzer>();
   AddAnalyzerType<Rainbow::RainbowDashAnalyzer>();
 

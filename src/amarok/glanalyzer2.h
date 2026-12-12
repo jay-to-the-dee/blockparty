@@ -1,5 +1,5 @@
 // Copyright 2004, Enrico Ros (Amarok 1.4, GLAnalyzer2)
-// Copyright 2026, Mic Analyzer contributors: QPainter port.
+// Copyright 2026, Blockparty contributors: QPainter port.
 // GPL-2.0-or-later (original), used here under GPL-3.0-or-later.
 #pragma once
 
@@ -14,7 +14,7 @@ class GLAnalyzer2 : public GLBase {
   Q_INVOKABLE explicit GLAnalyzer2(QWidget* parent);
   static const char* kName;
 
-  // Which swirl textures to draw (Mic Analyzer): "original" (Amarok's 128 px
+  // Which swirl textures to draw (Blockparty): "original" (Amarok's 128 px
   // ones), "upscaled" (a 4x AI upscale of those) or "redrawn" (repainted at
   // 1024 px by tools/make-swirls.py; the default). Kept in the settings and
   // picked up by every Swirls analyzer on its next frame.

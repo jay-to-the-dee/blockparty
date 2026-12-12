@@ -1,4 +1,4 @@
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #pragma once
 
 #include <QObject>
@@ -9,7 +9,7 @@ class QWidget;
 class TouchBarAnalyzer;
 
 // Mirrors the analyzer on a MacBook Pro Touch Bar, in two ways:
-//  - while Mic Analyzer is the active app, its Touch Bar is the analyzer
+//  - while Blockparty is the active app, its Touch Bar is the analyzer
 //    (public NSTouchBar API, as touchbar_nyancat does);
 //  - while another app is in front, a button in the Control Strip brings the
 //    analyzer up over that app's Touch Bar, with a close box to put it back.

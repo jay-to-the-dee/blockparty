@@ -1,4 +1,4 @@
-// Copyright 2026, Mic Analyzer contributors. GPL-3.0-or-later.
+// Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 //
 // The colour themes in the Colours list. The analyzers take their colours
 // from the palette: Window behind them, Highlight for the blocks and bars.
