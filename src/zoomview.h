@@ -21,6 +21,7 @@ class ZoomView : public QGraphicsView {
   int zoom() const { return zoom_; }
 
  protected:
+  bool eventFilter(QObject* o, QEvent* e) override;
   void resizeEvent(QResizeEvent* e) override;
   void mousePressEvent(QMouseEvent* e) override;
   void mouseReleaseEvent(QMouseEvent* e) override;

@@ -1,6 +1,8 @@
 // Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #include "zoomview.h"
 
+#include <QOpenGLWidget>
+
 #include <QCoreApplication>
 #include <QGraphicsProxyWidget>
 #include <QGraphicsScene>
@@ -9,13 +11,28 @@
 #include <QResizeEvent>
 #include <QWheelEvent>
 
+namespace {
+// Every analyzer paints its whole rectangle (Analyzer::Base fills it first),
+// so nothing beneath it needs painting: telling Qt saves a pass over every
+// pixel of it per frame (the container's background), which adds up at
+// Retina sizes.
+void markOpaque(QObject* o) {
+  if (o->isWidgetType() && o->inherits("Analyzer::Base"))
+    static_cast<QWidget*>(o)->setAttribute(Qt::WA_OpaquePaintEvent);
+}
+}  // namespace
+
 ZoomView::ZoomView(QWidget* inner, QWidget* parent) : QGraphicsView(parent), inner_(inner) {
   setScene(new QGraphicsScene(this));
+  // Experiment: let the GPU composite the view (BLOCKPARTY_GL_VIEWPORT=1).
+  if (qEnvironmentVariableIntValue("BLOCKPARTY_GL_VIEWPORT")) setViewport(new QOpenGLWidget);
   // Qt pulls the popups of a widget in a scene into the scene as well, where
   // they would be magnified and fight over the mouse. Owned by this view,
   // the widget's menus stay real popup windows.
   for (QMenu* m : inner->findChildren<QMenu*>(Qt::FindDirectChildrenOnly))
     m->setParent(this, m->windowFlags());
+  for (QObject* o : inner->children()) markOpaque(o);
+  inner->installEventFilter(this);  // and analyzers made later
   proxy_ = scene()->addWidget(inner);
   // The scene gets no mouse input; forward() hands it to the widget instead.
   setInteractive(false);
@@ -27,6 +44,10 @@ ZoomView::ZoomView(QWidget* inner, QWidget* parent) : QGraphicsView(parent), inn
   // Behind the analyzer (it has a maximum width) show the window colour.
   setBackgroundRole(QPalette::Window);
   viewport()->setBackgroundRole(QPalette::Window);
+  // The widget always covers the whole viewport (see relayout()) and paints
+  // its own background, so the viewport needn't fill it first each frame.
+  viewport()->setAutoFillBackground(false);
+  viewport()->setAttribute(Qt::WA_OpaquePaintEvent);
   setBackgroundBrush(Qt::NoBrush);
   // Crisp blocks: no smoothing when magnified.
   setRenderHint(QPainter::SmoothPixmapTransform, false);
@@ -92,4 +113,10 @@ void ZoomView::wheelEvent(QWheelEvent* e) {
                 e->source(), e->pointingDevice());
   QCoreApplication::sendEvent(inner_, &w);
   e->setAccepted(w.isAccepted());
+}
+
+bool ZoomView::eventFilter(QObject* o, QEvent* e) {
+  if (o == inner_ && e->type() == QEvent::ChildAdded)
+    markOpaque(static_cast<QChildEvent*>(e)->child());
+  return QGraphicsView::eventFilter(o, e);
 }

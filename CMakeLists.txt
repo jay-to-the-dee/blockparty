@@ -4,7 +4,7 @@ project(Blockparty VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)  # Clementine's analyzers use <numbers>
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Multimedia)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Multimedia OpenGLWidgets)
 qt_standard_project_setup()
 
 set(ANALYZERS
@@ -68,7 +68,7 @@ qt_add_resources(blockparty "amarok_data"
 
 target_include_directories(blockparty PRIVATE src src/shim src/analyzers)
 target_compile_definitions(blockparty PRIVATE APP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(blockparty PRIVATE Qt6::Widgets Qt6::Multimedia)
+target_link_libraries(blockparty PRIVATE Qt6::Widgets Qt6::Multimedia Qt6::OpenGLWidgets)
 
 if(APPLE)
   # System audio via Core Audio process taps (used on macOS 14.2+).

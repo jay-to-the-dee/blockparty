@@ -109,6 +109,28 @@ jobs:
           fi
           echo "----- app output -----"; grep -vE 'qt.core.plugin|^$' smoke-system.log | tail -15
 
+      - name: Performance (block analyzer CPU)
+        continue-on-error: true
+        run: |
+          # CPU time between 4 s and 12 s after launch, Retina-sized window, demo input.
+          BIN="build/Blockparty.app/Contents/MacOS/Blockparty"
+          cputime() { ps -o cputime= -p $1 | awk -F'[:.]' '{print ($1*60+$2)+$3/100}'; }
+          run() { # label fps env...
+            local label=$1 fps=$2; shift 2
+            env "$@" QT_SCALE_FACTOR=2 "$BIN" --analyzer BlockAnalyzer --fps $fps --size 1600x900 \
+              --grab "$PWD/perf-$label.png" --after 14000 > "perf-$label.log" 2>&1 &
+            local pid=$!; sleep 4; local a=$(cputime $pid)
+            [ "$label" = default-30 ] && sample $pid 5 -file sample-perf.txt >/dev/null 2>&1
+            sleep $([ "$label" = default-30 ] && echo 3 || echo 8); local b=$(cputime $pid)
+            echo "$label: $(echo "($b - $a) * 100 / 8" | bc -l | cut -c1-5)% of a core"
+            wait $pid
+          }
+          run default-30 30 X=1
+          run default-60 60 X=1
+          run gl-30 30 BLOCKPARTY_GL_VIEWPORT=1
+          run gl-60 60 BLOCKPARTY_GL_VIEWPORT=1
+          awk '/Call graph:/{f=1} f' sample-perf.txt | sed -n '1,150p' | cut -c1-170
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -121,6 +143,9 @@ jobs:
             sample-system.txt
             smoke.log
             sample.txt
+            sample-perf.txt
+            perf-*.png
+            perf-*.log
           if-no-files-found: ignore
 
       - name: Release notes

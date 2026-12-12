@@ -28,6 +28,7 @@
 #include "blockanalyzer.h"
 
 #include <QMouseEvent>
+#include <cstring>
 #include <QPainter>
 #include <QResizeEvent>
 #include <QtMath>
@@ -344,10 +345,16 @@ void BlockAnalyzer::analyze(QPainter& p, const Analyzer::Scope& s,
   for (blk_r = 0; blk_r < rows_; ++blk_r) {
     to_y = qMin(y + block_h_, px_h);
 
-    // This block may take several 1-px high scanlines. Each column needs
-    // to be filled accordingly for each of these rows.
+    // This block may take several 1-px high scanlines, all the same.
+    // Blockparty: draw the first, then copy it to the others (cheaper at
+    // Retina sizes, where blocks are 4 or more scanlines high).
+    const uint first_y = y;
     for (; y < to_y; ++y) {
       line = reinterpret_cast<QRgb*>(canvas_.scanLine(y));
+      if (y > first_y) {
+        memcpy(line, canvas_.constScanLine(first_y), px_w * sizeof(QRgb));
+        continue;
+      }
 
       for (x = 0, blk_c = 0; blk_c < columns_; ++blk_c) {
         to_x = qMin(x + block_w_, px_w);
