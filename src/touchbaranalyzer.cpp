@@ -1,6 +1,7 @@
 // Copyright 2026, Blockparty contributors. GPL-3.0-or-later.
 #include "touchbaranalyzer.h"
 
+#include <QCoreApplication>
 #include <QPainter>
 #include <QSettings>
 #include <QWidget>
@@ -38,7 +39,25 @@ Analyzer::Base* make(const QString& type, QWidget* host, std::function<void()>* 
   return a;
 }
 
+template <class T>
+QPair<QString, QString> entry() {
+  return {QString::fromLatin1(T::staticMetaObject.className()),
+          QCoreApplication::translate("AnalyzerContainer", T::kName)};
+}
+
 }  // namespace
+
+const char* TouchBarAnalyzer::kSettingsType = "window/touchBarAnalyzer";
+
+QList<QPair<QString, QString>> TouchBarAnalyzer::types() {
+  // The order of the window's right-click menu.
+  return {entry<BarAnalyzer>(),     entry<BlockAnalyzer>(),
+          entry<BoomAnalyzer>(),    entry<Sonogram>(),
+          entry<TurbineAnalyzer>(), entry<GLAnalyzer>(),
+          entry<GLAnalyzer2>(),     entry<GLAnalyzer3>(),
+          entry<WaveRubberAnalyzer>(), entry<Rainbow::NyanCatAnalyzer>(),
+          entry<Rainbow::RainbowDashAnalyzer>()};
+}
 
 TouchBarAnalyzer::TouchBarAnalyzer(EngineBase* engine, QObject* parent)
     : QObject(parent), engine_(engine), host_(new QWidget) {
@@ -66,8 +85,12 @@ void TouchBarAnalyzer::sync() {
                                                      theme.highlight.blueF() * 0.3));
     host_->setPalette(p);
   }
+  QString own = s.value(kSettingsType).toString();
+  bool known = false;
+  for (const auto& t : types()) known |= t.first == own;
+  if (!known) own.clear();  // e.g. an analyzer since removed
   s.beginGroup(AnalyzerContainer::kSettingsGroup);
-  const QString type = s.value("type", "BlockAnalyzer").toString();
+  const QString type = own.isEmpty() ? s.value("type", "BlockAnalyzer").toString() : own;
   const bool psychedelic = s.value("psychedelic", false).toBool();
   const int fps = qMax(1, s.value(AnalyzerContainer::kSettingsFramerate, 25).toInt());
 

@@ -143,16 +143,40 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
     // The analyzer on a MacBook Pro's Touch Bar, and a Control Strip button
     // that shows it over other apps.
     touch_bar_ = new MacTouchBar(new TouchBarAnalyzer(engine_, this), this, this);
-    QAction* tb = new QAction(tr("Analyzer on Touch Bar"), this);
-    tb->setCheckable(true);
-    tb->setChecked(s.value(kTouchBar, true).toBool());
-    connect(tb, &QAction::toggled, this, [this](bool on) {
-      QSettings().setValue(kTouchBar, on);
-      touch_bar_->setEnabled(on);
-    });
-    touch_bar_->setEnabled(tb->isChecked());
+    // View > Touch Bar: off, the window's analyzer, or one of its own.
+    // Each copy draws only the Touch Bar's few pixels, so a different
+    // analyzer there costs no more than the same one.
     view->addSeparator();
-    view->addAction(tb);
+    QMenu* tbm = view->addMenu(tr("Touch Bar"));
+    auto* group = new QActionGroup(tbm);
+    const bool on = s.value(kTouchBar, true).toBool();
+    const QString own = s.value(TouchBarAnalyzer::kSettingsType).toString();
+    auto add = [&](const QString& label, bool checked, auto fn) {
+      QAction* a = tbm->addAction(label);
+      a->setCheckable(true);
+      a->setChecked(checked);
+      group->addAction(a);
+      connect(a, &QAction::triggered, this, fn);
+    };
+    add(tr("Off"), !on, [this] {
+      QSettings().setValue(kTouchBar, false);
+      touch_bar_->setEnabled(false);
+    });
+    auto choose = [this](const QString& type) {
+      QSettings s;
+      s.setValue(TouchBarAnalyzer::kSettingsType, type);
+      s.setValue(kTouchBar, true);
+      s.sync();
+      touch_bar_->setEnabled(true);
+      touch_bar_->refresh();
+    };
+    add(tr("Same as Window"), on && own.isEmpty(), [choose] { choose(QString()); });
+    tbm->addSeparator();
+    for (const auto& t : TouchBarAnalyzer::types()) {
+      const QString type = t.first;
+      add(t.second, on && own == type, [choose, type] { choose(type); });
+    }
+    touch_bar_->setEnabled(on);
   }
   view->addAction(about);  // AboutRole: Qt moves it into the application menu
 #endif

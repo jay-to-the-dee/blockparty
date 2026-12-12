@@ -28,6 +28,8 @@ class MacTouchBar : public QObject {
   bool enabled() const { return enabled_; }
   // Whether the over-other-apps Control Strip button could be added.
   bool controlStripButton() const;
+  // Pick up changed settings now rather than within the next second.
+  void refresh() { if (enabled_) housekeeping(); }
 
  private:
   void tick();

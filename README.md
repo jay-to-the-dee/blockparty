@@ -99,8 +99,7 @@ differ.
 
 ### Touch Bar (MacBook Pro)
 
-On a Mac with a Touch Bar, the analyzer you've chosen is mirrored on it as
-well, 10 rows of blocks on black:
+On a Mac with a Touch Bar, the analyzer is shown on it as well, on black:
 
 - **While Blockparty is the active app**, its Touch Bar is the analyzer.
   This uses the public NSTouchBar API, as
@@ -115,9 +114,10 @@ The analyzer is drawn at the width of the part of the Touch Bar that is
 visible. Nyanalyzer Cat, Rainbow Dash and the Sonogram, which draw their
 newest content at the right, sit at the right-hand end.
 
-*View → Analyzer on Touch Bar* turns both off. `src/touchbaranalyzer.cpp`
-runs a second, never-shown copy of the analyzer and steps it one frame per
-image; `src/mactouchbar.mm` puts the images on the Touch Bar.
+*View → Touch Bar* picks what it shows: **Same as Window** (the default), any
+other analyzer, or **Off** for both. `src/touchbaranalyzer.cpp` runs a
+second, never-shown copy of the analyzer and steps it one frame per image, so
+a different analyzer there costs no more than the same one; `src/mactouchbar.mm` puts the images on the Touch Bar.
 
 With H to hide the bar and On top ticked, it's a small floating analyzer.
 On the Mac the same commands are in the *View* menu, and *Blockparty →
