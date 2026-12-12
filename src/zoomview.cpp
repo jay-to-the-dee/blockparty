@@ -113,7 +113,32 @@ void ZoomView::hookAnalyzer(QObject* o) {
 bool ZoomView::eventFilter(QObject* o, QEvent* e) {
   if (o == inner_ && e->type() == QEvent::ChildAdded)
     hookAnalyzer(static_cast<QChildEvent*>(e)->child());
-  else if (o != inner_ && e->type() == QEvent::Timer)
+  else if (o != inner_ && e->type() == QEvent::Paint)
+    painted_ = true;
+  else if (o != inner_ && e->type() == QEvent::Timer) {
     emit frameTick();
+    // The analyzer is about to call update(). Once a widget in the scene has
+    // changed its minimum size (the Bar analyzer does on every resize), Qt
+    // stops passing that widget's updates on to the view, and its frames
+    // never show. An analyzer that ticked without painting gets its
+    // rectangle repainted through the proxy from then on; the others aren't
+    // touched, as a second request would cost them a second repaint.
+    // (Two missed frames in a row count as a stall; every 64th frame of a
+    // stalled analyzer goes without the help, to see if it still needs it,
+    // e.g. after frames missed while the window was covered.)
+    if (o != last_ticked_) {
+      last_ticked_ = o;
+      stalled_ = nullptr;
+      missed_ = 0;
+    } else if (!painted_) {
+      if (++missed_ >= 2) stalled_ = o;
+    } else {
+      missed_ = 0;
+      if (probing_) stalled_ = nullptr;  // painted on its own: no help needed
+    }
+    probing_ = stalled_ && ++ticks_ % 64 == 0;
+    if (stalled_ && !probing_) proxy_->update(static_cast<QWidget*>(o)->geometry());
+    painted_ = false;
+  }
   return QGraphicsView::eventFilter(o, e);
 }

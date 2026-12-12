@@ -42,5 +42,12 @@ class ZoomView : public QGraphicsView {
   QWidget* grabber_ = nullptr;  // the widget that took the last button press
 
   QGraphicsProxyWidget* proxy_;
+  // Stalled-analyzer detection (see eventFilter).
+  QObject* last_ticked_ = nullptr;
+  QObject* stalled_ = nullptr;
+  bool painted_ = true;
+  bool probing_ = false;
+  int missed_ = 0;
+  unsigned ticks_ = 0;
   int zoom_ = 1;
 };
