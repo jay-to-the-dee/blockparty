@@ -20,7 +20,8 @@ Rainbow analyzer images. Local changes, each marked "Blockparty":
 lines to add the Amarok OpenGL analyzers below to the menu; to save CPU,
 `analyzerbase` lets an analyzer skip the background fill when it covers its
 whole widget, and `blockanalyzer.cpp` uses that and copies each block row's
-repeated scanlines instead of drawing them again. Small headers in `src/shim/`
+repeated scanlines instead of drawing them again; `sonogram.cpp` scrolls its
+picture with `QPixmap::scroll()` instead of drawing the pixmap onto itself. Small headers in `src/shim/`
 stand in for the parts of Clementine they include, and `src/micengine.cpp`
 replaces the GStreamer engine: it captures from a live input in whatever
 sample format the device delivers, converts to the interleaved stereo int16

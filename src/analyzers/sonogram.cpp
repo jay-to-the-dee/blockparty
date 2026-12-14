@@ -66,8 +66,10 @@ void Sonogram::analyze(QPainter& p, const Scope& s, bool new_frame) {
   int x = width() - 1;
   QColor c;
 
+  // Blockparty: scroll() rather than drawing the pixmap onto itself, which
+  // Qt leaves undefined (an overlapping memcpy).
+  canvas_.scroll(-1, 0, 1, 0, x, canvas_.height());
   QPainter canvas_painter(&canvas_);
-  canvas_painter.drawPixmap(0, 0, canvas_, 1, 0, x, -1);
 
   Scope::const_iterator it = s.begin(), end = s.end();
   if (scope_size_ != s.size()) {
