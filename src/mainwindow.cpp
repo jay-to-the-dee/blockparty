@@ -250,7 +250,9 @@ MainWindow::MainWindow(MicEngine* engine, QWidget* parent)
   bar_->setVisible(!s.value(kBarHidden, false).toBool());
   hide_bar_->setChecked(!bar_->isVisible());
   on_top_->setChecked(s.value(kOnTop, false).toBool());  // before the first show
-  if (!restoreGeometry(s.value(kGeometry).toByteArray())) resize(900, 320);
+  // The first time, open as short as the analyzer may be (Amarok's height).
+  if (!restoreGeometry(s.value(kGeometry).toByteArray()))
+    resize(900, minimumSizeHint().height());
 
   connect(gain_, &QSlider::valueChanged, this, [this](int db) {
     engine_->setGainDb(db);

@@ -92,6 +92,7 @@ differ.
 | Level meter | stereo peak meter after gain, −60 to 0 dB: blue, amber from −9 dB, red from −3 dB, a 1.5 s peak hold and a clip light; hover for the dB figures |
 | Colours | colour themes, also in the right-click menu: **Classic** (Qt Fusion, as in Clementine), **Dark**, **Psychedelic** (Clementine's frequency-driven colours on Classic's background; it replaces Clementine's *Use Psychedelic Colors* menu item), then Hi-Fi Display, Amber Terminal, Green Phosphor, Synthwave, Ultraviolet, Deep Sea, Sunset, Forest, Monochrome, Paper & Ink and Rose (`src/themes.cpp`). The Touch Bar keeps its black background and takes the theme's colour |
 | Size | 1×, 2× or 3× blocks, at once: magnifies only the analyzer, crisply (the window and controls stay as they are) |
+| Window height | at least Amarok 1.4's analyzer height, 56 points (times the Size), which is also where it starts; any taller is fine. Points, not pixels, so it's the same on Retina and scaled displays |
 | On top | keeps the window above other apps, e.g. beside Spotify while you use it; also T, the right-click menu and the Mac *View* menu; remembered |
 | Keys | Space pause · T always on top · F full screen · H hide the control bar · Esc leave full screen |
 

@@ -39,13 +39,14 @@ ZoomView::ZoomView(QWidget* inner, QWidget* parent) : QGraphicsView(parent), inn
   setRenderHint(QPainter::Antialiasing, false);
   setOptimizationFlags(QGraphicsView::DontSavePainterState);
   setViewportUpdateMode(QGraphicsView::MinimalViewportUpdate);
-  setMinimumSize(inner->minimumSize());
+  setMinimumSize(inner->minimumSize().width(), kMinAnalyzerHeight);
 }
 
 void ZoomView::setZoom(int zoom) {
   zoom = qBound(1, zoom, 8);
   if (zoom == zoom_) return;
   zoom_ = zoom;
+  setMinimumHeight(kMinAnalyzerHeight * zoom_);
   relayout();
 }
 

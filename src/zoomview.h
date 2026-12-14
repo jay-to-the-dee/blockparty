@@ -16,6 +16,11 @@ class ZoomView : public QGraphicsView {
   Q_OBJECT
 
  public:
+  // Amarok 1.4's player window drew its analyzers 56 px tall: below that
+  // they have too few rows to read. The view keeps at least that many
+  // analyzer pixels, so at 2x it is at least 112 px tall.
+  static constexpr int kMinAnalyzerHeight = 56;
+
   ZoomView(QWidget* inner, QWidget* parent = nullptr);
   void setZoom(int zoom);
   int zoom() const { return zoom_; }
