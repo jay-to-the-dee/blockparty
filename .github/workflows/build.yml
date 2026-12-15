@@ -174,7 +174,17 @@ jobs:
         run: |
           New-Item -ItemType Directory deploy | Out-Null
           Copy-Item build\Release\Blockparty.exe deploy\
-          windeployqt --release --no-translations --compiler-runtime deploy\Blockparty.exe
+          windeployqt --release --no-translations deploy\Blockparty.exe
+          # The Visual C++ runtime, next to the app (Microsoft's "app-local"
+          # deployment): a clean Windows doesn't have it, and Blockparty and
+          # Qt need it. windeployqt only offers the redistributable installer.
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          Write-Output "VC runtime from $($crt.FullName)"
+          Copy-Item "$($crt.FullName)\*.dll" deploy\
+          foreach ($d in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', 'msvcp140_1.dll') {
+            if (-not (Test-Path "deploy\$d")) { throw "missing $d" }
+          }
           Copy-Item LICENSE deploy\LICENSE.txt
           Get-ChildItem deploy -Recurse | Select-Object -ExpandProperty FullName
 
