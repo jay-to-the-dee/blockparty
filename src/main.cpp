@@ -24,10 +24,16 @@
 int main(int argc, char* argv[]) {
 #ifdef Q_OS_WIN
   // A GUI app has no console; when started from one with options (--help,
-  // --list-devices, ...), print there.
-  if (argc > 1 && AttachConsole(ATTACH_PARENT_PROCESS)) {
-    std::freopen("CONOUT$", "w", stdout);
-    std::freopen("CONOUT$", "w", stderr);
+  // --list-devices, ...), print there. Output already redirected to a file
+  // or a pipe stays where it was sent.
+  auto unset = [](DWORD which) {
+    const HANDLE h = GetStdHandle(which);
+    return h == nullptr || h == INVALID_HANDLE_VALUE || GetFileType(h) == FILE_TYPE_UNKNOWN;
+  };
+  const bool no_out = unset(STD_OUTPUT_HANDLE), no_err = unset(STD_ERROR_HANDLE);
+  if (argc > 1 && (no_out || no_err) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+    if (no_out) std::freopen("CONOUT$", "w", stdout);
+    if (no_err) std::freopen("CONOUT$", "w", stderr);
   }
 #endif
   QSettings::setDefaultFormat(QSettings::NativeFormat);
