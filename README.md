@@ -5,9 +5,9 @@ Clementine) and its companions, driven by a live microphone or by system audio
 instead of the music player. (It was called Mic Analyzer until it outgrew the
 mic; it carries over Mic Analyzer's settings on first launch.)
 
-Prefer a browser? [Blockparty (web)](https://github.com/jay-to-the-dee/blockparty-web)
-is the single-file prototype of the block analyzer: live mic, tab or system
-audio in Chrome, nothing to install.
+Prefer a browser? **[Try Blockparty (web)](https://jay-to-the-dee.github.io/blockparty-web/)**,
+the single-file prototype of the block analyzer: live mic, tab or system audio
+in Chrome, nothing to install ([source](https://github.com/jay-to-the-dee/blockparty-web)).
 
 ## Qt app
 
