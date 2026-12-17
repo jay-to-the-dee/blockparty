@@ -47,6 +47,21 @@
 const char* AnalyzerContainer::kSettingsGroup = "Analyzer";
 const char* AnalyzerContainer::kSettingsFramerate = "framerate";
 
+namespace {
+// Blockparty: Amarok 1.4's block analyzer ran at 50 fps (a 20 ms timer); it's
+// Blockparty's default.
+const int kAmarokFramerate = 50;
+
+// Blockparty: Clementine's and Amarok's rates keep their original timers
+// (1000 / fps, rounded down, so 60 fps is 16 ms); a display's own rate
+// rounds to the nearest ms, so 144 fps runs near 143 rather than 166.
+int TimeoutFor(int fps) {
+  for (int f : {20, 25, 30, kAmarokFramerate, 60})
+    if (fps == f) return 1000 / fps;
+  return qRound(1000.0 / fps);
+}
+}  // namespace
+
 // Framerates
 const int AnalyzerContainer::kLowFramerate = 20;
 const int AnalyzerContainer::kMediumFramerate = 25;
@@ -55,7 +70,7 @@ const int AnalyzerContainer::kSuperHighFramerate = 60;
 
 AnalyzerContainer::AnalyzerContainer(QWidget* parent)
     : QWidget(parent),
-      current_framerate_(kMediumFramerate),
+      current_framerate_(kAmarokFramerate),
       context_menu_(new QMenu(this)),
       context_menu_framerate_(new QMenu(tr("Framerate"), this)),
       group_(new QActionGroup(this)),
@@ -74,8 +89,7 @@ AnalyzerContainer::AnalyzerContainer(QWidget* parent)
   AddFramerate(tr("Low (%1 fps)").arg(kLowFramerate), kLowFramerate);
   AddFramerate(tr("Medium (%1 fps)").arg(kMediumFramerate), kMediumFramerate);
   AddFramerate(tr("High (%1 fps)").arg(kHighFramerate), kHighFramerate);
-  // Blockparty: Amarok 1.4's block analyzer ran at 50 fps by default.
-  AddFramerate(tr("Amarok (%1 fps)").arg(50), 50);
+  AddFramerate(tr("Amarok (%1 fps)").arg(kAmarokFramerate), kAmarokFramerate);
   AddFramerate(tr("Super high (%1 fps)").arg(kSuperHighFramerate),
                kSuperHighFramerate);
   // Blockparty: each display's own refresh rate, if it isn't listed already
@@ -193,7 +207,7 @@ void AnalyzerContainer::ChangeAnalyzer(int id) {
   // Even if it is not supposed to happen, I don't want to get a dbz error
   current_framerate_ =
       current_framerate_ == 0 ? kMediumFramerate : current_framerate_;
-  current_analyzer_->changeTimeout(qRound(1000.0 / current_framerate_));  // Blockparty: nearest ms
+  current_analyzer_->changeTimeout(TimeoutFor(current_framerate_));
   current_analyzer_->psychedelicModeChanged(psychedelic_colors_on_);
 
   layout()->addWidget(current_analyzer_);
@@ -205,7 +219,7 @@ void AnalyzerContainer::ChangeFramerate(int new_framerate) {
   if (current_analyzer_) {
     // Even if it is not supposed to happen, I don't want to get a dbz error
     new_framerate = new_framerate == 0 ? kMediumFramerate : new_framerate;
-    current_analyzer_->changeTimeout(qRound(1000.0 / new_framerate));  // Blockparty: nearest ms
+    current_analyzer_->changeTimeout(TimeoutFor(new_framerate));
 
     // notify the current analyzer that the framerate has changed
     current_analyzer_->framerateChanged();
@@ -237,7 +251,7 @@ void AnalyzerContainer::Load() {
   }
 
   // Framerate
-  current_framerate_ = s.value(kSettingsFramerate, kMediumFramerate).toInt();
+  current_framerate_ = s.value(kSettingsFramerate, kAmarokFramerate).toInt();  // Blockparty: Amarok's default
   // Blockparty: a display's rate saved while that display was connected.
   if (current_framerate_ > 0 && !framerate_list_.contains(current_framerate_))
     AddFramerate(tr("%1 fps").arg(current_framerate_), current_framerate_);

@@ -136,7 +136,7 @@ int main(int argc, char* argv[]) {
     tb = std::make_unique<TouchBarAnalyzer>(&engine);
     QTimer* t = new QTimer(&w);
     QObject::connect(t, &QTimer::timeout, [&] { tb_frame = tb->frame(QSize(1004, 30), 2); });
-    t->start(qRound(1000.0 / tb->framerate()));
+    t->start(1000 / tb->framerate());
   }
 
   if (cli.isSet(grab)) {

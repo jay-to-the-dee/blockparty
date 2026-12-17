@@ -92,7 +92,7 @@ void TouchBarAnalyzer::sync() {
   s.beginGroup(AnalyzerContainer::kSettingsGroup);
   const QString type = own.isEmpty() ? s.value("type", "BlockAnalyzer").toString() : own;
   const bool psychedelic = s.value("psychedelic", false).toBool();
-  const int fps = qMax(1, s.value(AnalyzerContainer::kSettingsFramerate, 25).toInt());
+  const int fps = qMax(1, s.value(AnalyzerContainer::kSettingsFramerate, 50).toInt());
 
   if (type != type_) {
     type_ = type;
@@ -123,7 +123,7 @@ void TouchBarAnalyzer::sync() {
   }
   if (fps != framerate_) {
     framerate_ = fps;
-    analyzer_->changeTimeout(qRound(1000.0 / fps));
+    analyzer_->changeTimeout(1000 / fps);
     analyzer_->framerateChanged();
   }
 }
