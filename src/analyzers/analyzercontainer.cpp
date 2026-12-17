@@ -72,6 +72,8 @@ AnalyzerContainer::AnalyzerContainer(QWidget* parent)
   AddFramerate(tr("Low (%1 fps)").arg(kLowFramerate), kLowFramerate);
   AddFramerate(tr("Medium (%1 fps)").arg(kMediumFramerate), kMediumFramerate);
   AddFramerate(tr("High (%1 fps)").arg(kHighFramerate), kHighFramerate);
+  // Blockparty: Amarok 1.4's block analyzer ran at 50 fps by default.
+  AddFramerate(tr("Amarok (%1 fps)").arg(50), 50);
   AddFramerate(tr("Super high (%1 fps)").arg(kSuperHighFramerate),
                kSuperHighFramerate);
 

@@ -77,7 +77,7 @@ int main(int argc, char* argv[]) {
   QCommandLineOption swirls_up("swirls-upscaled", "Swirls (Amarok): draw a 4x upscale of Amarok's textures instead of the redrawn ones.");
   QCommandLineOption tb_info("touch-bar-info", "Show whether a Touch Bar was found, and why, then exit.");
   QCommandLineOption analyzer("analyzer", "Use analyzer class <name>, e.g. BlockAnalyzer (also saved; testing).", "name");
-  QCommandLineOption fps("fps", "Frame rate: 20, 25, 30 or 60 (also saved; testing).", "n");
+  QCommandLineOption fps("fps", "Frame rate: 20, 25, 30, 50 or 60 (also saved; testing).", "n");
   analyzer.setFlags(QCommandLineOption::HiddenFromHelp);
   fps.setFlags(QCommandLineOption::HiddenFromHelp);
   cli.addOptions({list, device, format, gain, grab, after, size, grab_tb, swirls_up, tb_info, analyzer, fps});
