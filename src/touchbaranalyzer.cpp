@@ -123,7 +123,7 @@ void TouchBarAnalyzer::sync() {
   }
   if (fps != framerate_) {
     framerate_ = fps;
-    analyzer_->changeTimeout(1000 / fps);
+    analyzer_->changeTimeout(qRound(1000.0 / fps));
     analyzer_->framerateChanged();
   }
 }

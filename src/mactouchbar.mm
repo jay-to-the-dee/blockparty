@@ -254,7 +254,7 @@ void MacTouchBar::setEnabled(bool on) {
     }
     housekeeping();
     house_timer_->start(1000);
-    frame_timer_->start(1000 / analyzer_->framerate());
+    frame_timer_->start(qRound(1000.0 / analyzer_->framerate()));
   } else {
     frame_timer_->stop();
     house_timer_->stop();
@@ -280,7 +280,7 @@ void MacTouchBar::setEnabled(bool on) {
 void MacTouchBar::housekeeping() {
   // Follow the analyzer type, framerate and colours chosen in the window.
   analyzer_->sync();
-  const int interval = 1000 / analyzer_->framerate();
+  const int interval = qRound(1000.0 / analyzer_->framerate());
   if (frame_timer_->interval() != interval) frame_timer_->setInterval(interval);
 
   // Right-anchored analyzers go at the right-hand end of the bar.

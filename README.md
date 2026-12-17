@@ -18,7 +18,10 @@ commit `8faaadb8264c75daddcb4bd88372f5da2c99b5bd`, and `data/` holds the two
 Rainbow analyzer images. Local changes, each marked "Blockparty":
 `analyzercontainer.cpp` gains three includes and three `AddAnalyzerType`
 lines to add the Amarok OpenGL analyzers below to the menu, plus an
-**Amarok (50 fps)** framerate, the default of Amarok 1.4's block analyzer; to save CPU,
+**Amarok (50 fps)** framerate, the default of Amarok 1.4's block analyzer, and
+one per display refresh rate not already listed (e.g. *Display (120 fps)*,
+named after each display when there are several), with frame intervals
+rounded to the nearest millisecond rather than down; to save CPU,
 `analyzerbase` lets an analyzer skip the background fill when it covers its
 whole widget, and `blockanalyzer.cpp` uses that and copies each block row's
 repeated scanlines instead of drawing them again; `sonogram.cpp` scrolls its

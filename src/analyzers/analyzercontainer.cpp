@@ -22,8 +22,10 @@
 
 #include "analyzercontainer.h"
 
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QMouseEvent>
+#include <QScreen>
 #include <QSettings>
 #include <QTimer>
 #include <QtDebug>
@@ -76,6 +78,15 @@ AnalyzerContainer::AnalyzerContainer(QWidget* parent)
   AddFramerate(tr("Amarok (%1 fps)").arg(50), 50);
   AddFramerate(tr("Super high (%1 fps)").arg(kSuperHighFramerate),
                kSuperHighFramerate);
+  // Blockparty: each display's own refresh rate, if it isn't listed already
+  // (named after the display when there's more than one).
+  const QList<QScreen*> screens = QGuiApplication::screens();
+  for (QScreen* screen : screens) {
+    const int hz = qRound(screen->refreshRate());
+    if (hz < 10 || hz > 500 || framerate_list_.contains(hz)) continue;
+    const QString name = screens.size() > 1 ? screen->name() : tr("Display");
+    AddFramerate(tr("%1 (%2 fps)").arg(name).arg(hz), hz);
+  }
 
   context_menu_->addMenu(context_menu_framerate_);
   context_menu_->addSeparator();
@@ -182,7 +193,7 @@ void AnalyzerContainer::ChangeAnalyzer(int id) {
   // Even if it is not supposed to happen, I don't want to get a dbz error
   current_framerate_ =
       current_framerate_ == 0 ? kMediumFramerate : current_framerate_;
-  current_analyzer_->changeTimeout(1000 / current_framerate_);
+  current_analyzer_->changeTimeout(qRound(1000.0 / current_framerate_));  // Blockparty: nearest ms
   current_analyzer_->psychedelicModeChanged(psychedelic_colors_on_);
 
   layout()->addWidget(current_analyzer_);
@@ -194,7 +205,7 @@ void AnalyzerContainer::ChangeFramerate(int new_framerate) {
   if (current_analyzer_) {
     // Even if it is not supposed to happen, I don't want to get a dbz error
     new_framerate = new_framerate == 0 ? kMediumFramerate : new_framerate;
-    current_analyzer_->changeTimeout(1000 / new_framerate);
+    current_analyzer_->changeTimeout(qRound(1000.0 / new_framerate));  // Blockparty: nearest ms
 
     // notify the current analyzer that the framerate has changed
     current_analyzer_->framerateChanged();
@@ -227,6 +238,9 @@ void AnalyzerContainer::Load() {
 
   // Framerate
   current_framerate_ = s.value(kSettingsFramerate, kMediumFramerate).toInt();
+  // Blockparty: a display's rate saved while that display was connected.
+  if (current_framerate_ > 0 && !framerate_list_.contains(current_framerate_))
+    AddFramerate(tr("%1 fps").arg(current_framerate_), current_framerate_);
   for (int i = 0; i < framerate_list_.count(); ++i) {
     if (current_framerate_ == framerate_list_[i]) {
       ChangeFramerate(current_framerate_);
