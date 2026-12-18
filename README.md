@@ -1,13 +1,21 @@
 # Blockparty
 
-Clementine's **block analyzer** (the blue spectrum display from Amarok 1.4 /
-Clementine) and its companions, driven by a live microphone or by system audio
-instead of the music player. (It was called Mic Analyzer until it outgrew the
-mic; it carries over Mic Analyzer's settings on first launch.)
+**The spectrum analyzers from Amarok 1.4 and Clementine, back on your desktop**,
+driven live by your microphone or by whatever your computer is playing.
 
-Prefer a browser? **[Try Blockparty (web)](https://jay-to-the-dee.github.io/blockparty-web/)**,
-the single-file prototype of the block analyzer: live mic, tab or system audio
-in Chrome, nothing to install ([source](https://github.com/jay-to-the-dee/blockparty-web)).
+![Blockparty cycling through its analyzers and colour themes](docs/demo.webp)
+
+All of Clementine's analyzers, Amarok 1.4's three OpenGL ones (3D Bars, Swirls,
+Bouncing Balls) redrawn for today's screens, Strawberry's WaveRubber, 14
+colour themes, and the analyzer on a MacBook Pro's Touch Bar.
+
+**[Download](https://github.com/jay-to-the-dee/blockparty/releases/latest)** for
+macOS, Windows or Linux, or **[try it in your browser](https://jay-to-the-dee.github.io/blockparty-web/)**,
+nothing to install ([source](https://github.com/jay-to-the-dee/blockparty-web)).
+Install notes for each system are [below](#mac).
+
+(It was called Mic Analyzer until it outgrew the mic; it carries over Mic
+Analyzer's settings on first launch.)
 
 ## Qt app
 
@@ -203,6 +211,13 @@ app menu. It uses your distribution's Qt (on Ubuntu: `qt6-base-dev
 qt6-multimedia-dev`), or set `QT_PREFIX` to another one, for example a Qt
 installed with aqtinstall: `QT_PREFIX=~/Qt/6.8.3/gcc_64 tools/build-linux.sh`.
 Then `tools/make-appimage.sh` (same `QT_PREFIX`) packs it into an AppImage.
+
+## Demo
+
+`tools/make-demo.sh music.wav` remakes `docs/demo.webp` (Linux, PipeWire,
+ffmpeg): it plays the file to System audio and records a clip of each analyzer
+with the app's hidden `--record` option, no screen needed.
+`docs/social-preview.png` is the repository's link preview.
 
 ## Icon
 
