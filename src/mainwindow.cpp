@@ -430,6 +430,7 @@ void MainWindow::startSystemAudio() {
   populateInputs();
   return;
 #endif
+#if QT_CONFIG(process)  // not in the browser build
   auto openWhenListed = [this](int tries_left, auto&& self) -> void {
     for (const QAudioDevice& d : engine_->inputs()) {
       if (d.description() == kSystemSourceName) {
@@ -463,6 +464,7 @@ void MainWindow::startSystemAudio() {
   }
   engine_->close();
   openWhenListed(30, openWhenListed);
+#endif
 }
 
 void MainWindow::stopSystemAudio(bool quitting) {
@@ -479,6 +481,7 @@ void MainWindow::stopSystemAudio(bool quitting) {
     engine_->close();
   }
 #endif
+#if QT_CONFIG(process)
   if (!loopback_) return;
   QProcess* p = loopback_;
   loopback_ = nullptr;
@@ -486,6 +489,7 @@ void MainWindow::stopSystemAudio(bool quitting) {
   p->terminate();
   if (!p->waitForFinished(1000)) p->kill();
   p->deleteLater();
+#endif
 }
 
 void MainWindow::setStatus(const QString& text) { status_->setText(text); }
