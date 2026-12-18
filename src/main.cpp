@@ -41,14 +41,6 @@ int main(int argc, char* argv[]) {
   QApplication app(argc, argv);
   QApplication::setOrganizationName("Blockparty");
   QApplication::setApplicationName("Blockparty");
-  {
-    // Blockparty was called Mic Analyzer: bring its settings over once.
-    QSettings now;
-    if (now.allKeys().isEmpty()) {
-      QSettings old("MicAnalyzer", "Mic Analyzer");
-      for (const QString& k : old.allKeys()) now.setValue(k, old.value(k));
-    }
-  }
   QApplication::setApplicationVersion(APP_VERSION);
   QApplication::setStyle(QStyleFactory::create("Fusion"));
 #ifndef Q_OS_MACOS  // macOS uses the bundle's icon
