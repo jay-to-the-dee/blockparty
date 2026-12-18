@@ -10,8 +10,9 @@ Bouncing Balls) redrawn for today's screens, Strawberry's WaveRubber, 14
 colour themes, and the analyzer on a MacBook Pro's Touch Bar.
 
 **[Download](https://github.com/jay-to-the-dee/blockparty/releases/latest)** for
-macOS, Windows or Linux, or **[try it in your browser](https://jay-to-the-dee.github.io/blockparty-web/)**,
-nothing to install ([source](https://github.com/jay-to-the-dee/blockparty-web)).
+macOS, Windows or Linux, or try **[Blockparty Lite](https://jay-to-the-dee.github.io/blockparty-web/)**
+in your browser: just the block analyzer, nothing to install
+([source](https://github.com/jay-to-the-dee/blockparty-web)).
 Install notes for each system are [below](#mac).
 
 ## Qt app
