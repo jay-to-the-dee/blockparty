@@ -14,9 +14,6 @@ macOS, Windows or Linux, or **[try it in your browser](https://jay-to-the-dee.gi
 nothing to install ([source](https://github.com/jay-to-the-dee/blockparty-web)).
 Install notes for each system are [below](#mac).
 
-(It was called Mic Analyzer until it outgrew the mic; it carries over Mic
-Analyzer's settings on first launch.)
-
 ## Qt app
 
 The native app. `src/analyzers/` holds Clementine's analyzer sources
