@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Blockparty VERSION 0.2.0 LANGUAGES CXX)
+project(Blockparty VERSION 0.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)  # Clementine's analyzers use <numbers>
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
