@@ -69,6 +69,9 @@ class AnalyzerContainer : public QWidget {
   template <typename T>
   void AddAnalyzerType();
   void AddFramerate(const QString& name, int framerate);
+  // Blockparty: (re)lists the displays' own refresh rates, kept up to date
+  // as displays come, go or change rate.
+  void RefreshDisplayRates();
 
  private:
   int current_framerate_;  // fps
@@ -79,6 +82,7 @@ class AnalyzerContainer : public QWidget {
 
   QList<const QMetaObject*> analyzer_types_;
   QList<int> framerate_list_;
+  QList<QAction*> display_rate_actions_;  // Blockparty
   QList<QAction*> actions_;
   QAction* disable_action_;
   QAction* psychedelic_enable_;
