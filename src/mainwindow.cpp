@@ -59,6 +59,10 @@ const char* kTouchBar = "window/touchBar";
 // default output's monitor into an ordinary input with this name.
 const QByteArray kSystemId = "__system_audio__";
 const QString kSystemSourceName = "System audio (Blockparty)";
+// macOS: the private aggregate device macsystemaudio.mm makes for the system
+// audio tap. Private devices are still listed to the process that made them;
+// it's internal, so it never belongs in the Input list.
+const QString kMacTapDeviceName = "Blockparty System Audio";
 
 bool systemAudioAvailable() {
 #if defined(Q_OS_LINUX)
@@ -328,6 +332,7 @@ void MainWindow::start(const QString& device_hint) {
     id = kSystemId;
   } else if (!device_hint.isEmpty()) {
     for (const QAudioDevice& d : engine_->inputs()) {
+      if (d.description() == kMacTapDeviceName) continue;
       if (d.description().contains(device_hint, Qt::CaseInsensitive)) {
         id = d.id();
         break;
@@ -370,7 +375,7 @@ void MainWindow::populateInputs() {
   if (systemAudioAvailable())
     input_->addItem(tr("System audio (what's playing)"), kSystemId);
   for (const QAudioDevice& d : engine_->inputs()) {
-    if (d.description() == kSystemSourceName) continue;
+    if (d.description() == kSystemSourceName || d.description() == kMacTapDeviceName) continue;
     QString name = d.description();
     if (d.id() == def.id()) name += tr(" (default)");
     input_->addItem(name, d.id());

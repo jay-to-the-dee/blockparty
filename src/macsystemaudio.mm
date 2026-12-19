@@ -155,7 +155,7 @@ bool MacSystemAudio::start(MicEngine* engine, QString* error,
     const bool interleaved = !(asbd.mFormatFlags & kAudioFormatFlagIsNonInterleaved);
 
     NSDictionary* agg = @{
-      @kAudioAggregateDeviceNameKey : @"Blockparty System Audio",
+      @kAudioAggregateDeviceNameKey : @"Blockparty System Audio",  // hidden by name in mainwindow.cpp
       @kAudioAggregateDeviceUIDKey : [NSUUID UUID].UUIDString,
       @kAudioAggregateDeviceMainSubDeviceKey : output_uid,
       @kAudioAggregateDeviceIsPrivateKey : @YES,
