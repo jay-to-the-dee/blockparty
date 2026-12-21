@@ -33,6 +33,7 @@ qt_add_executable(blockparty MACOSX_BUNDLE
   src/mainwindow.cpp src/mainwindow.h
   src/themes.cpp     src/themes.h
   src/micengine.cpp  src/micengine.h
+  src/resampler.cpp src/resampler.h
   src/levelmeter.cpp src/levelmeter.h
   src/touchbaranalyzer.cpp src/touchbaranalyzer.h
   src/zoomview.cpp src/zoomview.h

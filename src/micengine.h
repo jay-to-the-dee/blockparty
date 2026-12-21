@@ -12,6 +12,8 @@
 
 #include <QAudioDevice>
 #include <QAudioFormat>
+
+#include "resampler.h"
 #include <QObject>
 #include <atomic>
 #include <mutex>
@@ -59,6 +61,12 @@ class MicEngine : public QObject, public Engine::Base {
 
   // Force a capture sample format (for testing); Unknown = device preference.
   void setForcedSampleFormat(QAudioFormat::SampleFormat f) { forced_ = f; }
+  // Ask the device for this sample rate (testing; 0 = its own).
+  void setForcedSampleRate(int hz) { forced_rate_ = hz; }
+
+  // The analyzers always see this rate, whatever the device runs at:
+  // Clementine's assume 44.1 kHz (Analyzer::Base::kSampleRate).
+  static constexpr int kAnalysisRate = 44100;
 
   // Peak levels (0..1, after gain) of each channel since the last call.
   // Returns false when no input is running.
@@ -82,12 +90,14 @@ class MicEngine : public QObject, public Engine::Base {
   QAudioDevice device_;
   QAudioFormat format_;
   QAudioFormat::SampleFormat forced_ = QAudioFormat::Unknown;
+  int forced_rate_ = 0;
   QByteArray pending_;  // a partial frame left over from the last read
   bool external_ = false;
 
   static constexpr int kRingFrames = 8192;
   std::mutex mutex_;           // guards ring_, written_ and peak_
-  std::vector<int16_t> ring_;  // interleaved L/R, kRingFrames frames
+  std::vector<int16_t> ring_;  // interleaved L/R, kRingFrames frames at kAnalysisRate
+  Resampler resampler_;        // device rate -> kAnalysisRate (under mutex_)
   qint64 written_ = 0;         // total frames written
   float peak_[2] = {0.0f, 0.0f};
 

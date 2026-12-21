@@ -71,12 +71,14 @@ int main(int argc, char* argv[]) {
   QCommandLineOption frames("frames", "With --record: how many frames (default 75, 3 s).", "n", "75");
   record.setFlags(QCommandLineOption::HiddenFromHelp);
   frames.setFlags(QCommandLineOption::HiddenFromHelp);
+  QCommandLineOption rate("rate", "Ask the input for this sample rate in Hz (testing).", "hz");
+  rate.setFlags(QCommandLineOption::HiddenFromHelp);
   QCommandLineOption tb_info("touch-bar-info", "Show whether a Touch Bar was found, and why, then exit.");
   QCommandLineOption analyzer("analyzer", "Use analyzer class <name>, e.g. BlockAnalyzer (also saved; testing).", "name");
   QCommandLineOption fps("fps", "Frame rate: 20, 25, 30, 50 or 60 (also saved; testing).", "n");
   analyzer.setFlags(QCommandLineOption::HiddenFromHelp);
   fps.setFlags(QCommandLineOption::HiddenFromHelp);
-  cli.addOptions({list, device, format, gain, grab, after, size, grab_tb, swirls_up, tb_info, analyzer, fps, record, frames});
+  cli.addOptions({list, device, format, gain, grab, after, size, grab_tb, swirls_up, tb_info, analyzer, fps, record, frames, rate});
   cli.process(app);
 
   if (cli.isSet(tb_info)) {
@@ -111,6 +113,7 @@ int main(int argc, char* argv[]) {
                                  : f == "u8"  ? QAudioFormat::UInt8
                                               : QAudioFormat::Unknown);
   }
+  if (cli.isSet(rate)) engine.setForcedSampleRate(cli.value(rate).toInt());
   if (cli.isSet(gain)) settings.setValue("input/gainDb", cli.value(gain).toDouble());
   GLAnalyzer2::setUpscaled(cli.isSet(swirls_up));
   settings.remove("Analyzer/swirls");  // the old View > Swirls Textures choice

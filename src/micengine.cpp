@@ -48,6 +48,7 @@ QList<QAudioDevice> MicEngine::inputs() const {
 
 void MicEngine::resetRing() {
   std::lock_guard<std::mutex> lock(mutex_);
+  resampler_.reset(format_.sampleRate(), kAnalysisRate);
   std::fill(ring_.begin(), ring_.end(), 0);
   written_ = 0;
   peak_[0] = peak_[1] = 0.0f;
@@ -81,6 +82,7 @@ bool MicEngine::open(const QByteArray& id) {
     else
       qWarning() << "Forced sample format not supported by" << dev.description();
   }
+  if (forced_rate_ > 0) fmt.setSampleRate(forced_rate_);  // testing
 
   device_ = dev;
   format_ = fmt;
@@ -176,10 +178,13 @@ inline void MicEngine::writeFrame(float l, float r) {
   peak_[0] = std::max(peak_[0], std::fabs(gl));
   peak_[1] = std::max(peak_[1], std::fabs(gr));
 
-  const qint64 slot = (written_ % kRingFrames) * 2;
-  ring_[slot] = static_cast<int16_t>(std::lround(gl * 32767.0f));
-  ring_[slot + 1] = static_cast<int16_t>(std::lround(gr * 32767.0f));
-  ++written_;
+  // The analyzers expect 44.1 kHz: convert from the device's rate.
+  resampler_.push(gl, gr, [this](float a, float b) {
+    const qint64 slot = (written_ % kRingFrames) * 2;
+    ring_[slot] = static_cast<int16_t>(std::lround(std::clamp(a, -1.0f, 1.0f) * 32767.0f));
+    ring_[slot + 1] = static_cast<int16_t>(std::lround(std::clamp(b, -1.0f, 1.0f) * 32767.0f));
+    ++written_;
+  });
 }
 
 void MicEngine::pushStereo(const float* lr, qint64 frames) {

@@ -36,8 +36,9 @@ picture with `QPixmap::scroll()` instead of drawing the pixmap onto itself. Smal
 stand in for the parts of Clementine they include, and `src/micengine.cpp`
 replaces the GStreamer engine: it captures from a live input in whatever
 sample format the device delivers, converts to the interleaved stereo int16
-that `scope()` has always returned, and keeps the newest frames in a ring
-buffer.
+that `scope()` has always returned, at the 44.1 kHz the analyzers assume
+(`src/resampler.cpp`, so a device at 48, 96 or 192 kHz looks the same), and
+keeps the newest frames in a ring buffer.
 
 All of Clementine's analyzers are there: right-click (or single-click) the
 analyzer for Block, Bar, Boom, Sonogram, Turbine, Nyanalyzer Cat and Rainbow
