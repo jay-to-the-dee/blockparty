@@ -14,7 +14,7 @@ void Resampler::reset(int in_rate, int out_rate) {
   // Cutoff, as a fraction of the input's Nyquist frequency: a little below
   // the lower of the two rates' Nyquist frequencies.
   const double fc = std::min(1.0, static_cast<double>(out_rate) / in_rate) * 0.92;
-  half_ = static_cast<int>(std::ceil(16.0 / fc));
+  half_ = (static_cast<int>(std::ceil(16.0 / fc)) + 3) / 4 * 4;
   const int len = 2 * half_;
 
   // Row p holds the weights for an output p/kPhases of the way between two
@@ -38,10 +38,8 @@ void Resampler::reset(int in_rate, int out_rate) {
     // Unity gain at every phase, so steady sound doesn't ripple.
     for (int j = 0; j < len; ++j) table_[static_cast<size_t>(p) * len + j] /= static_cast<float>(sum);
   }
-  hist_l_.assign(len, 0.0f);
-  hist_r_.assign(len, 0.0f);
-  // Start where a full window of (silent) history is behind the first output.
-  pos_ = 0;
+  hist_l_.assign(2 * static_cast<size_t>(len), 0.0f);
+  hist_r_.assign(2 * static_cast<size_t>(len), 0.0f);
 }
 
 void Resampler::compute(float* l, float* r) const {
@@ -52,15 +50,24 @@ void Resampler::compute(float* l, float* r) const {
   const float a = static_cast<float>(fpos - p);
   const float* row0 = &table_[static_cast<size_t>(p) * len];
   const float* row1 = row0 + len;
-  float sl = 0, sr = 0;
-  for (int j = 0; j < len; ++j) {
-    const int64_t i = i0 + j - half_ + 1;  // input index of this tap
-    const float w = row0[j] + (row1[j] - row0[j]) * a;
-    if (i < 0) continue;                   // before the first input: silence
-    const size_t slot = static_cast<size_t>(i % len);
-    sl += hist_l_[slot] * w;
-    sr += hist_r_[slot] * w;
+  // push() asks for an output as soon as its last input is in, so the window
+  // is exactly the newest len frames, oldest first (silence before the first).
+  const size_t first = static_cast<size_t>((i0 + half_ + 1) % len);
+  const float* hl = &hist_l_[first];
+  const float* hr = &hist_r_[first];
+  // Eight running sums at once, which the compiler turns into vector code.
+  constexpr int kLanes = 8;
+  float sl[kLanes] = {}, sr[kLanes] = {};
+  for (int j = 0; j < len; j += kLanes) {
+    for (int k = 0; k < kLanes; ++k) {
+      const float w = row0[j + k] + (row1[j + k] - row0[j + k]) * a;
+      sl[k] += hl[j + k] * w;
+      sr[k] += hr[j + k] * w;
+    }
   }
-  *l = sl;
-  *r = sr;
+  *l = *r = 0;
+  for (int k = 0; k < kLanes; ++k) {
+    *l += sl[k];
+    *r += sr[k];
+  }
 }

@@ -29,8 +29,11 @@ class Resampler {
       return;
     }
     const int len = 2 * half_;
-    hist_l_[n_in_ % len] = l;
-    hist_r_[n_in_ % len] = r;
+    // Each frame is stored twice, len apart, so that the newest len frames are
+    // always in one piece for compute().
+    const size_t slot = static_cast<size_t>(n_in_ % len);
+    hist_l_[slot] = hist_l_[slot + len] = l;
+    hist_r_[slot] = hist_r_[slot + len] = r;
     ++n_in_;
     // An output at input position pos needs inputs up to floor(pos) + half.
     while (static_cast<int64_t>(pos_) + half_ <= n_in_ - 1) {
@@ -52,10 +55,10 @@ class Resampler {
 
   static constexpr int kPhases = 256;
   bool passthrough_ = true;
-  int half_ = 0;      // taps on each side of the output position
+  int half_ = 0;      // taps on each side of the output position (multiple of 4)
   double step_ = 1;   // input samples per output sample
   double pos_ = 0;    // position of the next output, in input samples
   int64_t n_in_ = 0;  // input frames taken so far
   std::vector<float> table_;  // (kPhases + 1) rows of 2 * half_ weights
-  std::vector<float> hist_l_, hist_r_;
+  std::vector<float> hist_l_, hist_r_;  // 4 * half_ each, see push()
 };
